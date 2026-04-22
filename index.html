@@ -1,0 +1,4812 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nhóm 8 - Truy Xuất Nguồn Gốc</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.1/ethers.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      :root {
+        --bg-canvas: #f4f8ff;
+        --bg-soft: #ecf6ff;
+        --bg-mint: #eef8f2;
+        --panel: rgba(255, 255, 255, 0.76);
+        --panel-strong: rgba(255, 255, 255, 0.9);
+        --stroke: rgba(14, 44, 87, 0.16);
+        --stroke-strong: rgba(14, 44, 87, 0.24);
+        --ink-900: #0f2742;
+        --ink-700: #35536f;
+        --ink-500: #637e97;
+        --success: #0f996d;
+        --info: #147ed9;
+        --warning: #d28710;
+        --danger: #cb4545;
+        --neutral: #687482;
+        --shadow-soft: 0 16px 40px rgba(12, 44, 84, 0.14);
+        --shadow-hard: 0 24px 56px rgba(12, 44, 84, 0.2);
+      }
+
+      body {
+        font-family: "Space Grotesk", "Segoe UI", sans-serif;
+        background: var(--bg-canvas);
+        color: var(--ink-900);
+      }
+
+      .login-screen {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        position: relative;
+        overflow: hidden;
+        background: linear-gradient(
+          135deg,
+          #f4f8ff 0%,
+          #e7f3ff 45%,
+          #ecf8f2 100%
+        );
+        isolation: isolate;
+      }
+
+      .login-screen::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-image:
+          linear-gradient(rgba(16, 55, 97, 0.06) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(16, 55, 97, 0.06) 1px, transparent 1px);
+        background-size: 42px 42px;
+        mask-image: radial-gradient(
+          circle at 48% 28%,
+          black 20%,
+          transparent 78%
+        );
+        z-index: 0;
+        pointer-events: none;
+      }
+
+      .login-panel {
+        width: min(470px, 100%);
+        border-radius: 24px;
+        padding: 28px;
+        animation: riseIn 0.45s ease both;
+        position: relative;
+        z-index: 1;
+      }
+
+      .login-kicker {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border-radius: 999px;
+        padding: 6px 12px;
+        border: 1px solid rgba(20, 126, 217, 0.24);
+        background: rgba(20, 126, 217, 0.1);
+        color: #0e72c7;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        margin-bottom: 12px;
+      }
+
+      .login-title {
+        font-size: clamp(29px, 4.5vw, 38px);
+        line-height: 1.08;
+        letter-spacing: -0.8px;
+        margin-bottom: 10px;
+        color: var(--ink-900);
+      }
+
+      .login-copy {
+        color: var(--ink-700);
+        font-size: 14px;
+        line-height: 1.5;
+        margin-bottom: 14px;
+      }
+
+      .login-btn {
+        width: 100%;
+        padding: 11px 16px;
+        margin-top: 6px;
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+      }
+
+      .login-btn:disabled {
+        cursor: not-allowed;
+        opacity: 0.68;
+        transform: none;
+      }
+
+      .login-hint {
+        margin-top: 12px;
+        border-left: 3px solid rgba(20, 126, 217, 0.4);
+        padding-left: 10px;
+        color: var(--ink-700);
+        font-size: 12px;
+        line-height: 1.45;
+      }
+
+      .login-hint.error {
+        border-left-color: rgba(203, 69, 69, 0.46);
+        color: #b44747;
+      }
+
+      .mono-input {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 12px;
+      }
+
+      .lg-root {
+        min-height: 100vh;
+        background: linear-gradient(
+          140deg,
+          #f7faff 0%,
+          var(--bg-soft) 45%,
+          var(--bg-mint) 100%
+        );
+        position: relative;
+        overflow-x: hidden;
+        isolation: isolate;
+      }
+
+      .lg-root > * {
+        position: relative;
+        z-index: 2;
+      }
+
+      .lg-root::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        background-image:
+          linear-gradient(rgba(16, 55, 97, 0.06) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(16, 55, 97, 0.06) 1px, transparent 1px);
+        background-size: 44px 44px;
+        mask-image: radial-gradient(
+          circle at 35% 22%,
+          black 15%,
+          transparent 80%
+        );
+        pointer-events: none;
+      }
+
+      .lg-root::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        pointer-events: none;
+        background: linear-gradient(
+          105deg,
+          transparent 15%,
+          rgba(20, 126, 217, 0.16) 48%,
+          transparent 78%
+        );
+        transform: translateX(-48%);
+        animation: scanline 13s linear infinite;
+      }
+
+      .orb {
+        position: absolute;
+        border-radius: 50%;
+        filter: blur(95px);
+        opacity: 0.5;
+        pointer-events: none;
+        z-index: 0;
+        animation: drift 15s ease-in-out infinite alternate;
+      }
+
+      .orb1 {
+        width: 400px;
+        height: 400px;
+        left: -110px;
+        top: -120px;
+        background: radial-gradient(
+          circle,
+          rgba(20, 126, 217, 0.45),
+          rgba(20, 126, 217, 0)
+        );
+        animation-delay: 0s;
+      }
+
+      .orb2 {
+        width: 360px;
+        height: 360px;
+        right: -90px;
+        bottom: 70px;
+        background: radial-gradient(
+          circle,
+          rgba(15, 153, 109, 0.42),
+          rgba(15, 153, 109, 0)
+        );
+        animation-delay: -4s;
+      }
+
+      .orb3 {
+        width: 260px;
+        height: 260px;
+        left: 42%;
+        top: 46%;
+        background: radial-gradient(
+          circle,
+          rgba(219, 148, 42, 0.34),
+          rgba(219, 148, 42, 0)
+        );
+        animation-delay: -8s;
+      }
+
+      @keyframes drift {
+        from {
+          transform: translate(0, 0);
+        }
+        to {
+          transform: translate(18px, 10px);
+        }
+      }
+
+      @keyframes riseIn {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @keyframes panelIn {
+        from {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.35;
+        }
+      }
+
+      @keyframes scanline {
+        from {
+          transform: translateX(-50%);
+        }
+        to {
+          transform: translateX(56%);
+        }
+      }
+
+      .glass {
+        background: var(--panel);
+        border: 1px solid var(--stroke);
+        backdrop-filter: blur(14px) saturate(130%);
+        box-shadow: var(--shadow-soft);
+      }
+
+      .glass-strong {
+        background: var(--panel-strong);
+        border: 1px solid var(--stroke-strong);
+        backdrop-filter: blur(18px) saturate(135%);
+        box-shadow: var(--shadow-hard);
+      }
+
+      .glass-card {
+        background: rgba(255, 255, 255, 0.84);
+        border: 1px solid rgba(14, 44, 87, 0.14);
+        border-radius: 18px;
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.6),
+          var(--shadow-soft);
+        transition:
+          transform 0.18s ease,
+          box-shadow 0.18s ease;
+      }
+
+      .glass-card:hover {
+        transform: translateY(-3px);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.6),
+          var(--shadow-hard);
+      }
+
+      .nav {
+        max-width: 1240px;
+        margin: 14px auto 0;
+        padding: 14px 20px;
+        border-radius: 22px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        position: sticky;
+        top: 10px;
+        z-index: 120;
+        animation: riseIn 0.5s ease both;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        color: var(--ink-900);
+      }
+
+      .brand-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        background: linear-gradient(140deg, #1376cc, #0f996d);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #fff;
+        font-size: 17px;
+        box-shadow: 0 12px 26px rgba(20, 126, 217, 0.3);
+      }
+
+      .brand-title {
+        font-size: 19px;
+        font-weight: 700;
+        letter-spacing: -0.3px;
+        line-height: 1;
+      }
+
+      .brand-sub {
+        margin-top: 3px;
+        font-size: 10px;
+        color: var(--ink-500);
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 1.4px;
+      }
+
+      .nav-right {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .wallet-pill {
+        display: none;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 13px;
+        border-radius: 999px;
+        background: rgba(20, 126, 217, 0.08);
+        border: 1px solid rgba(20, 126, 217, 0.24);
+      }
+
+      .wallet-pill .dot-live {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--success);
+        animation: pulse 2s ease-in-out infinite;
+        flex-shrink: 0;
+      }
+
+      .wallet-pill .w-addr {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--ink-700);
+      }
+
+      .role-badge {
+        display: none;
+        padding: 6px 12px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.2px;
+        white-space: nowrap;
+      }
+
+      .role-admin {
+        background: rgba(203, 69, 69, 0.12);
+        color: #b93e3e;
+        border: 1px solid rgba(203, 69, 69, 0.26);
+      }
+      .role-farmer {
+        background: rgba(15, 153, 109, 0.13);
+        color: #0b8a60;
+        border: 1px solid rgba(15, 153, 109, 0.26);
+      }
+      .role-manufacturer {
+        background: rgba(104, 116, 130, 0.13);
+        color: #5f6a76;
+        border: 1px solid rgba(104, 116, 130, 0.24);
+      }
+      .role-distributor {
+        background: rgba(20, 126, 217, 0.13);
+        color: #106fc1;
+        border: 1px solid rgba(20, 126, 217, 0.24);
+      }
+      .role-retailer {
+        background: rgba(210, 135, 16, 0.14);
+        color: #b77610;
+        border: 1px solid rgba(210, 135, 16, 0.28);
+      }
+      .role-guest {
+        background: rgba(14, 44, 87, 0.08);
+        color: var(--ink-500);
+        border: 1px solid rgba(14, 44, 87, 0.15);
+      }
+
+      .btn-connect {
+        padding: 8px 16px;
+        border-radius: 999px;
+        border: 1px solid transparent;
+        cursor: pointer;
+        background: linear-gradient(140deg, #147ed9, #0f996d);
+        color: #fff;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.25px;
+        transition:
+          transform 0.16s ease,
+          opacity 0.16s ease;
+        box-shadow: 0 10px 22px rgba(20, 126, 217, 0.25);
+      }
+
+      .btn-connect:hover {
+        transform: translateY(-1px);
+        opacity: 0.92;
+      }
+
+      .btn-logout {
+        display: none;
+        padding: 7px 13px;
+        border-radius: 999px;
+        border: 1px solid rgba(203, 69, 69, 0.28);
+        background: rgba(203, 69, 69, 0.11);
+        color: #ba3d3d;
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 600;
+        transition: all 0.2s;
+      }
+
+      .btn-logout:hover {
+        background: rgba(203, 69, 69, 0.2);
+      }
+
+      .hero {
+        max-width: 1240px;
+        margin: 16px auto 14px;
+        padding: 0 20px;
+        animation: riseIn 0.58s ease 0.06s both;
+      }
+
+      .hero-grid {
+        display: grid;
+        grid-template-columns: 1.28fr 0.72fr;
+        gap: 14px;
+        align-items: stretch;
+      }
+
+      .hero-main {
+        padding: 24px;
+        border-radius: 22px;
+        min-width: 0;
+      }
+
+      .hero-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: rgba(20, 126, 217, 0.1);
+        border: 1px solid rgba(20, 126, 217, 0.2);
+        color: #0d70c4;
+        border-radius: 999px;
+        padding: 6px 12px;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        margin-bottom: 12px;
+      }
+
+      .hero h1 {
+        font-size: clamp(34px, 4.2vw, 54px);
+        letter-spacing: -1.2px;
+        color: var(--ink-900);
+        line-height: 1.06;
+        margin-bottom: 10px;
+        max-width: 760px;
+      }
+
+      .hero h1 span {
+        background: linear-gradient(90deg, #1378cc, #0f996d);
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+
+      .hero p {
+        color: var(--ink-700);
+        font-size: 15px;
+        line-height: 1.5;
+        max-width: 760px;
+        margin-bottom: 16px;
+      }
+
+      .hero-kpis {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 16px;
+      }
+
+      .hero-kpi {
+        border-radius: 12px;
+        border: 1px solid var(--stroke);
+        background: rgba(255, 255, 255, 0.74);
+        padding: 9px 10px;
+      }
+
+      .hero-kpi span {
+        display: block;
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: var(--ink-500);
+        font-weight: 700;
+        margin-bottom: 3px;
+      }
+
+      .hero-kpi strong {
+        font-size: 13px;
+        color: var(--ink-900);
+        font-weight: 700;
+      }
+
+      .search-wrap {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        border-radius: 14px;
+        border: 1px solid var(--stroke-strong);
+        background: rgba(255, 255, 255, 0.88);
+        padding: 6px;
+        margin-bottom: 10px;
+      }
+
+      .search-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(20, 126, 217, 0.1);
+        color: #0f6cbf;
+        font-weight: 700;
+        flex-shrink: 0;
+      }
+
+      .search-wrap input {
+        flex: 1;
+        background: transparent;
+        border: none;
+        outline: none;
+        color: var(--ink-900);
+        font-size: 15px;
+        padding-right: 4px;
+        font-family: "IBM Plex Mono", monospace;
+      }
+
+      .search-wrap input::placeholder {
+        color: var(--ink-500);
+        opacity: 0.75;
+      }
+
+      .btn-trace {
+        border: none;
+        border-radius: 10px;
+        padding: 9px 18px;
+        cursor: pointer;
+        background: linear-gradient(135deg, #147ed9, #0f996d);
+        color: #fff;
+        font-size: 13px;
+        font-weight: 700;
+        transition:
+          transform 0.16s ease,
+          opacity 0.16s ease;
+      }
+
+      .btn-trace:hover {
+        transform: translateY(-1px);
+        opacity: 0.92;
+      }
+
+      #traceResult {
+        margin-top: 12px;
+        border-radius: 14px;
+        border: 1px solid var(--stroke);
+        background: rgba(255, 255, 255, 0.84);
+        padding: 16px;
+        text-align: left;
+        display: none;
+        animation: panelIn 0.24s ease;
+      }
+
+      #resName {
+        color: var(--ink-900);
+        margin-bottom: 14px;
+        font-size: 16px;
+      }
+
+      .trace-img {
+        width: 100%;
+        max-height: 220px;
+        object-fit: cover;
+        border-radius: 12px;
+        border: 1px solid var(--stroke);
+        margin-bottom: 12px;
+      }
+
+      .trace-timeline {
+        position: relative;
+        display: flex;
+        justify-content: space-between;
+        gap: 2px;
+        margin-bottom: 16px;
+      }
+
+      .trace-timeline::before {
+        content: "";
+        position: absolute;
+        top: 10px;
+        left: 4%;
+        right: 4%;
+        height: 1px;
+        background: rgba(14, 44, 87, 0.22);
+      }
+
+      .trace-step {
+        flex: 1;
+        text-align: center;
+        font-size: 11px;
+        color: var(--ink-500);
+        font-weight: 500;
+        position: relative;
+        z-index: 1;
+      }
+
+      .trace-step::before {
+        content: "";
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        display: block;
+        margin: 0 auto 6px;
+        background: rgba(14, 44, 87, 0.3);
+      }
+
+      .trace-step.active {
+        color: var(--success);
+        font-weight: 700;
+      }
+
+      .trace-step.active::before {
+        background: var(--success);
+        box-shadow: 0 0 0 4px rgba(15, 153, 109, 0.2);
+      }
+
+      .trace-detail-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        align-items: center;
+        border-bottom: 1px solid rgba(14, 44, 87, 0.12);
+        padding: 9px 0;
+        color: var(--ink-900);
+        font-size: 13px;
+      }
+
+      .trace-detail-row span:first-child {
+        color: var(--ink-700);
+      }
+
+      .trace-detail-row span:last-child {
+        text-align: right;
+        word-break: break-all;
+        font-weight: 600;
+      }
+
+      .hero-side {
+        border-radius: 22px;
+        padding: 20px;
+        animation: panelIn 0.32s ease;
+      }
+
+      .side-title {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 1.3px;
+        color: var(--ink-500);
+        font-weight: 700;
+        margin-bottom: 8px;
+      }
+
+      .side-sub {
+        color: var(--ink-700);
+        font-size: 13px;
+        line-height: 1.45;
+        margin-bottom: 14px;
+      }
+
+      .network-list {
+        display: grid;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+
+      .network-item {
+        border: 1px solid rgba(14, 44, 87, 0.14);
+        border-radius: 12px;
+        padding: 9px 11px;
+        background: rgba(255, 255, 255, 0.78);
+      }
+
+      .network-item span {
+        display: block;
+        font-size: 10px;
+        color: var(--ink-500);
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        font-weight: 700;
+        margin-bottom: 2px;
+      }
+
+      .network-item strong {
+        font-size: 13px;
+        color: var(--ink-900);
+        font-weight: 700;
+      }
+
+      .network-note {
+        border-left: 3px solid rgba(20, 126, 217, 0.45);
+        padding: 8px 10px;
+        border-radius: 10px;
+        font-size: 12px;
+        color: var(--ink-700);
+        background: rgba(20, 126, 217, 0.08);
+        line-height: 1.45;
+      }
+
+      .main {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 0 20px 48px;
+      }
+
+      .contract-bar {
+        border-radius: 16px;
+        padding: 12px 14px;
+        margin-bottom: 16px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        animation: riseIn 0.52s ease 0.08s both;
+      }
+
+      .contract-bar-left {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+
+      .contract-bar-title {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 1.4px;
+        color: var(--ink-500);
+        font-weight: 700;
+      }
+
+      .contract-status-label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 11px;
+      }
+
+      .contract-status-label.connected {
+        color: var(--success);
+      }
+      .contract-status-label.disconnected {
+        color: var(--ink-500);
+      }
+
+      .contract-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+        box-shadow: 0 0 0 4px rgba(15, 153, 109, 0.12);
+      }
+
+      .contract-input-group {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .contract-input-group input {
+        width: 300px;
+        border: 1px solid var(--stroke);
+        border-radius: 11px;
+        background: rgba(255, 255, 255, 0.9);
+        padding: 8px 12px;
+        outline: none;
+        color: var(--ink-900);
+        font-size: 12px;
+        font-family: "IBM Plex Mono", monospace;
+        transition:
+          border-color 0.2s,
+          box-shadow 0.2s;
+      }
+
+      .contract-input-group input:focus {
+        border-color: rgba(20, 126, 217, 0.5);
+        box-shadow: 0 0 0 3px rgba(20, 126, 217, 0.11);
+      }
+
+      .btn-link-contract {
+        padding: 8px 14px;
+        border-radius: 10px;
+        border: 1px solid rgba(20, 126, 217, 0.25);
+        background: rgba(20, 126, 217, 0.12);
+        color: #0f6cbf;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.16s;
+        white-space: nowrap;
+      }
+
+      .btn-link-contract:hover {
+        background: rgba(20, 126, 217, 0.2);
+      }
+
+      .content-grid {
+        display: grid;
+        grid-template-columns: 275px 1fr;
+        gap: 16px;
+        align-items: start;
+      }
+
+      .content-area {
+        min-width: 0;
+      }
+
+      .sidebar {
+        border-radius: 18px;
+        padding: 12px;
+        position: sticky;
+        top: 84px;
+        animation: riseIn 0.55s ease 0.1s both;
+      }
+
+      .nav-section-label {
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 1.3px;
+        color: var(--ink-500);
+        font-weight: 700;
+        padding: 4px 8px 8px;
+      }
+
+      .nav-divider {
+        height: 1px;
+        background: rgba(14, 44, 87, 0.12);
+        margin: 8px 0;
+      }
+
+      .nav-item {
+        border: 1px solid transparent;
+        border-radius: 13px;
+        padding: 9px;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        cursor: pointer;
+        transition: all 0.16s;
+        user-select: none;
+        color: var(--ink-700);
+        margin-bottom: 6px;
+      }
+
+      .nav-item:hover {
+        border-color: rgba(20, 126, 217, 0.2);
+        background: rgba(20, 126, 217, 0.08);
+        color: var(--ink-900);
+      }
+
+      .nav-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        border: 1px solid rgba(14, 44, 87, 0.14);
+        background: rgba(255, 255, 255, 0.82);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+        flex-shrink: 0;
+      }
+
+      .nav-copy {
+        min-width: 0;
+      }
+
+      .nav-copy strong {
+        display: block;
+        font-size: 13px;
+        line-height: 1.25;
+        font-weight: 700;
+      }
+
+      .nav-copy small {
+        display: block;
+        font-size: 11px;
+        color: var(--ink-500);
+        line-height: 1.2;
+        margin-top: 1px;
+      }
+
+      .nav-item.active {
+        border-color: rgba(15, 153, 109, 0.34);
+        background: linear-gradient(
+          130deg,
+          rgba(15, 153, 109, 0.14),
+          rgba(20, 126, 217, 0.1)
+        );
+        color: #0e7b59;
+        box-shadow: 0 10px 20px rgba(15, 153, 109, 0.12);
+      }
+
+      .nav-item.active .nav-copy small {
+        color: #1d8470;
+      }
+
+      .nav-item.active .nav-icon {
+        border-color: rgba(15, 153, 109, 0.34);
+        transform: translateY(-1px);
+        background: rgba(255, 255, 255, 0.92);
+      }
+
+      .nav-badge {
+        margin-left: auto;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 6px;
+        border-radius: 999px;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        background: var(--danger);
+        color: #fff;
+        font-size: 11px;
+        font-weight: 800;
+        line-height: 1;
+        border: 1px solid rgba(255, 255, 255, 0.55);
+        font-family: "IBM Plex Mono", monospace;
+      }
+
+      .nav-item[data-tab="dashboard"] .nav-icon {
+        color: #147ed9;
+      }
+      .nav-item[data-tab="farmer"] .nav-icon {
+        color: #0f996d;
+      }
+      .nav-item[data-tab="factory"] .nav-icon {
+        color: #687482;
+      }
+      .nav-item[data-tab="distributor"] .nav-icon {
+        color: #147ed9;
+      }
+      .nav-item[data-tab="retailer"] .nav-icon {
+        color: #d28710;
+      }
+      .nav-item[data-tab="admin"] .nav-icon {
+        color: #cb4545;
+      }
+
+      .stats-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+
+      .stat-card {
+        border-radius: 16px;
+        padding: 16px 14px;
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+        animation: panelIn 0.3s ease;
+        cursor: pointer;
+        user-select: none;
+        transition:
+          transform 0.16s ease,
+          box-shadow 0.16s ease,
+          border-color 0.16s ease;
+        border: 1px solid transparent;
+      }
+
+      .stat-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 22px rgba(14, 44, 87, 0.13);
+      }
+
+      .stat-card.active {
+        border-color: rgba(20, 126, 217, 0.3);
+        box-shadow: 0 12px 24px rgba(20, 126, 217, 0.14);
+        transform: translateY(-1px);
+      }
+
+      .stat-card::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        height: 3px;
+        background: linear-gradient(
+          90deg,
+          rgba(20, 126, 217, 0.6),
+          rgba(15, 153, 109, 0.6)
+        );
+      }
+
+      .stat-label {
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.9px;
+        color: var(--ink-500);
+        font-weight: 700;
+        margin-bottom: 6px;
+      }
+
+      .stat-num {
+        font-size: 31px;
+        letter-spacing: -0.5px;
+        font-weight: 700;
+      }
+
+      .panel {
+        border-radius: 18px;
+        border: 1px solid var(--stroke);
+        background: rgba(255, 255, 255, 0.84);
+        padding: 20px 22px;
+        margin-bottom: 14px;
+        box-shadow: var(--shadow-soft);
+        animation: panelIn 0.3s ease;
+      }
+
+      .panel:last-child {
+        margin-bottom: 0;
+      }
+
+      .panel-title {
+        font-size: 14px;
+        color: var(--ink-900);
+        font-weight: 700;
+        margin-bottom: 13px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid rgba(14, 44, 87, 0.12);
+      }
+
+      .product-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 11px 12px;
+        border-radius: 12px;
+        border: 1px solid rgba(14, 44, 87, 0.14);
+        background: rgba(255, 255, 255, 0.8);
+        margin-bottom: 8px;
+        transition:
+          transform 0.15s ease,
+          box-shadow 0.15s ease;
+      }
+
+      .product-item:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 10px 20px rgba(14, 44, 87, 0.11);
+      }
+
+      .product-item.selectable {
+        cursor: pointer;
+      }
+
+      .product-item.active {
+        border-color: rgba(20, 126, 217, 0.34);
+        box-shadow: 0 10px 22px rgba(20, 126, 217, 0.16);
+      }
+
+      .product-detail-wrap {
+        margin-top: 12px;
+        border-radius: 13px;
+        border: 1px solid rgba(14, 44, 87, 0.14);
+        background: rgba(255, 255, 255, 0.76);
+        padding: 12px;
+        display: none;
+        animation: panelIn 0.24s ease;
+      }
+
+      .product-detail-title {
+        font-size: 13px;
+        color: var(--ink-900);
+        font-weight: 700;
+        margin-bottom: 10px;
+        border-bottom: 1px solid rgba(14, 44, 87, 0.12);
+        padding-bottom: 8px;
+      }
+
+      .product-inline-detail {
+        margin: -2px 0 8px;
+        border: 1px solid rgba(14, 44, 87, 0.14);
+        border-top: none;
+        border-radius: 0 0 12px 12px;
+        background: rgba(255, 255, 255, 0.74);
+        padding: 10px 12px;
+        animation: panelIn 0.2s ease;
+      }
+
+      .product-inline-detail .trace-detail-row:last-child {
+        border-bottom: none;
+        padding-bottom: 0;
+      }
+
+      .inline-public-link {
+        color: #106fc1;
+        font-size: 12px;
+        font-weight: 600;
+        text-decoration: none;
+        border-bottom: 1px dashed rgba(20, 126, 217, 0.38);
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        display: inline-block;
+      }
+
+      .inline-public-link:hover {
+        color: #0b5aa1;
+        border-bottom-color: rgba(11, 90, 161, 0.55);
+      }
+
+      .inline-link-note {
+        margin-top: 6px;
+        color: var(--ink-500);
+        font-size: 11px;
+        line-height: 1.35;
+        font-family: "IBM Plex Mono", monospace;
+        word-break: break-all;
+      }
+
+      .product-inline-qr-box {
+        margin-top: 10px;
+        border: 1px solid rgba(20, 126, 217, 0.2);
+        border-radius: 12px;
+        background: rgba(245, 250, 255, 0.9);
+        padding: 10px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .product-inline-qr-image {
+        width: 176px;
+        height: 176px;
+        border-radius: 10px;
+        border: 1px solid rgba(14, 44, 87, 0.14);
+        background: #fff;
+        object-fit: cover;
+        image-rendering: pixelated;
+      }
+
+      .product-inline-qr-copy {
+        flex: 1;
+        min-width: 180px;
+        color: var(--ink-700);
+        font-size: 12px;
+        line-height: 1.4;
+      }
+
+      .harvest-list {
+        display: grid;
+        gap: 8px;
+        margin-top: 10px;
+      }
+
+      .harvest-item {
+        border-radius: 11px;
+        border: 1px solid rgba(14, 44, 87, 0.14);
+        background: rgba(255, 255, 255, 0.8);
+        padding: 10px 11px;
+        cursor: pointer;
+        transition:
+          border-color 0.16s ease,
+          box-shadow 0.16s ease,
+          transform 0.16s ease;
+      }
+
+      .harvest-item:hover {
+        transform: translateY(-1px);
+        border-color: rgba(20, 126, 217, 0.24);
+        box-shadow: 0 10px 20px rgba(14, 44, 87, 0.11);
+      }
+
+      .harvest-item.active {
+        border-color: rgba(15, 153, 109, 0.34);
+        box-shadow: 0 12px 22px rgba(15, 153, 109, 0.13);
+        background: linear-gradient(
+          132deg,
+          rgba(15, 153, 109, 0.13),
+          rgba(20, 126, 217, 0.09)
+        );
+      }
+
+      .harvest-name {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--ink-900);
+        margin-bottom: 4px;
+      }
+
+      .harvest-meta {
+        font-size: 11px;
+        color: var(--ink-700);
+        line-height: 1.4;
+      }
+
+      .harvest-filter-note {
+        margin-top: 8px;
+        color: var(--ink-500);
+        font-size: 11px;
+        line-height: 1.35;
+      }
+
+      .product-img-thumb {
+        width: 50px;
+        height: 50px;
+        border-radius: 9px;
+        object-fit: cover;
+        border: 1px solid rgba(14, 44, 87, 0.16);
+        background: rgba(14, 44, 87, 0.08);
+        flex-shrink: 0;
+      }
+
+      .product-info {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .product-name {
+        font-size: 14px;
+        color: var(--ink-900);
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-bottom: 3px;
+      }
+
+      .product-meta {
+        font-size: 11px;
+        color: var(--ink-700);
+      }
+
+      .product-status {
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+        white-space: nowrap;
+        border: 1px solid transparent;
+        flex-shrink: 0;
+      }
+
+      .status-planted {
+        background: rgba(15, 153, 109, 0.14);
+        color: #0c8c62;
+        border-color: rgba(15, 153, 109, 0.25);
+      }
+      .status-harvested {
+        background: rgba(210, 135, 16, 0.13);
+        color: #b67710;
+        border-color: rgba(210, 135, 16, 0.24);
+      }
+      .status-processed {
+        background: rgba(104, 116, 130, 0.14);
+        color: #5f6b78;
+        border-color: rgba(104, 116, 130, 0.22);
+      }
+      .status-shipped {
+        background: rgba(20, 126, 217, 0.13);
+        color: #0f6fc2;
+        border-color: rgba(20, 126, 217, 0.24);
+      }
+      .status-received {
+        background: rgba(15, 153, 109, 0.13);
+        color: #0c8c62;
+        border-color: rgba(15, 153, 109, 0.24);
+      }
+      .status-forsale {
+        background: rgba(219, 148, 42, 0.14);
+        color: #bf7b16;
+        border-color: rgba(219, 148, 42, 0.24);
+      }
+
+      .form-group {
+        margin-bottom: 12px;
+      }
+      .form-group:last-of-type {
+        margin-bottom: 0;
+      }
+
+      .form-label {
+        display: block;
+        margin-bottom: 5px;
+        font-size: 11px;
+        color: var(--ink-700);
+        font-weight: 700;
+        letter-spacing: 0.3px;
+      }
+
+      .form-input {
+        width: 100%;
+        border-radius: 10px;
+        border: 1px solid rgba(14, 44, 87, 0.18);
+        background: rgba(255, 255, 255, 0.92);
+        color: var(--ink-900);
+        font-size: 13px;
+        padding: 9px 13px;
+        outline: none;
+        transition:
+          border-color 0.2s,
+          box-shadow 0.2s;
+      }
+
+      .form-input:focus {
+        border-color: rgba(20, 126, 217, 0.5);
+        box-shadow: 0 0 0 3px rgba(20, 126, 217, 0.12);
+      }
+
+      .form-input::placeholder {
+        color: var(--ink-500);
+      }
+
+      .role-dropdown {
+        position: relative;
+      }
+
+      .role-dropdown-trigger {
+        width: 100%;
+        border: 1px solid rgba(14, 44, 87, 0.18);
+        border-radius: 13px;
+        background: linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.97) 0%,
+          rgba(247, 251, 255, 0.92) 100%
+        );
+        color: var(--ink-900);
+        min-height: 42px;
+        padding: 10px 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        transition:
+          border-color 0.18s,
+          box-shadow 0.18s,
+          transform 0.18s;
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.7),
+          0 1px 4px rgba(14, 44, 87, 0.08);
+      }
+
+      .role-dropdown-trigger:hover {
+        border-color: rgba(20, 126, 217, 0.38);
+        transform: translateY(-1px);
+      }
+
+      .role-dropdown.open .role-dropdown-trigger,
+      .role-dropdown-trigger:focus-visible {
+        border-color: rgba(20, 126, 217, 0.5);
+        box-shadow:
+          0 0 0 3px rgba(20, 126, 217, 0.12),
+          inset 0 1px 0 rgba(255, 255, 255, 0.8);
+        outline: none;
+      }
+
+      .role-dropdown-caret {
+        color: var(--ink-600);
+        font-size: 12px;
+        transition: transform 0.18s ease;
+        flex-shrink: 0;
+      }
+
+      .role-dropdown.open .role-dropdown-caret {
+        transform: rotate(180deg);
+      }
+
+      .role-dropdown-menu {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: calc(100% + 8px);
+        z-index: 30;
+        border-radius: 14px;
+        border: 1px solid rgba(20, 126, 217, 0.2);
+        background: rgba(252, 254, 255, 0.98);
+        backdrop-filter: blur(8px);
+        box-shadow: 0 14px 30px rgba(14, 44, 87, 0.18);
+        padding: 8px;
+        display: grid;
+        gap: 6px;
+        max-height: 260px;
+        overflow-y: auto;
+        opacity: 0;
+        transform: translateY(-6px);
+        pointer-events: none;
+        transition:
+          opacity 0.16s ease,
+          transform 0.16s ease;
+      }
+
+      .role-dropdown.open .role-dropdown-menu {
+        opacity: 1;
+        transform: translateY(0);
+        pointer-events: auto;
+      }
+
+      .role-dropdown-option {
+        border: 1px solid transparent;
+        background: rgba(245, 249, 255, 0.85);
+        border-radius: 10px;
+        padding: 10px 12px;
+        text-align: left;
+        color: var(--ink-900);
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        transition:
+          border-color 0.16s ease,
+          background 0.16s ease,
+          transform 0.16s ease;
+      }
+
+      .role-dropdown-option:hover {
+        border-color: rgba(20, 126, 217, 0.32);
+        background: rgba(235, 245, 255, 0.95);
+        transform: translateX(1px);
+      }
+
+      .role-dropdown-option.active {
+        border-color: rgba(20, 126, 217, 0.42);
+        background: rgba(20, 126, 217, 0.15);
+        color: #0f6fc2;
+      }
+
+      .role-select-native {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+        pointer-events: none;
+        overflow: hidden;
+      }
+
+      .form-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+
+      .form-row .form-group {
+        margin-bottom: 0;
+      }
+
+      .action-btn {
+        border-radius: 10px;
+        border: 1px solid transparent;
+        padding: 9px 20px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        transition:
+          transform 0.16s ease,
+          opacity 0.16s ease;
+      }
+
+      .action-btn:hover {
+        transform: translateY(-1px);
+        opacity: 0.92;
+      }
+
+      .btn-green {
+        background: rgba(15, 153, 109, 0.14);
+        color: #0c8c62;
+        border-color: rgba(15, 153, 109, 0.3);
+      }
+      .btn-red {
+        background: rgba(203, 69, 69, 0.13);
+        color: #b83e3e;
+        border-color: rgba(203, 69, 69, 0.26);
+      }
+      .btn-blue {
+        background: rgba(20, 126, 217, 0.13);
+        color: #0f6fc2;
+        border-color: rgba(20, 126, 217, 0.28);
+      }
+      .btn-yellow {
+        background: rgba(210, 135, 16, 0.14);
+        color: #b67710;
+        border-color: rgba(210, 135, 16, 0.3);
+      }
+      .btn-gray {
+        background: rgba(104, 116, 130, 0.14);
+        color: #5f6b78;
+        border-color: rgba(104, 116, 130, 0.27);
+      }
+
+      .input-with-btn {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .input-with-btn .form-input {
+        flex: 1;
+      }
+
+      .panel-accent-green {
+        border-left: 3px solid rgba(15, 153, 109, 0.5);
+      }
+      .panel-accent-gray {
+        border-left: 3px solid rgba(104, 116, 130, 0.5);
+      }
+      .panel-accent-blue {
+        border-left: 3px solid rgba(20, 126, 217, 0.5);
+      }
+      .panel-accent-yellow {
+        border-left: 3px solid rgba(210, 135, 16, 0.5);
+      }
+      .panel-accent-red {
+        border-left: 3px solid rgba(203, 69, 69, 0.5);
+      }
+
+      .tab-content {
+        display: none;
+      }
+      .tab-content.active {
+        display: block;
+      }
+
+      #toast-container {
+        position: fixed;
+        right: 20px;
+        bottom: 20px;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        pointer-events: none;
+      }
+
+      .glass-toast {
+        background: rgba(15, 39, 66, 0.93);
+        color: #f2f8ff;
+        border: 1px solid rgba(143, 190, 236, 0.28);
+        border-radius: 12px;
+        padding: 11px 18px;
+        font-size: 13px;
+        font-weight: 500;
+        box-shadow: 0 8px 20px rgba(15, 39, 66, 0.34);
+        animation: slideIn 0.25s ease forwards;
+        max-width: 300px;
+      }
+
+      .qr-modal-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 10020;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 18px;
+        background: rgba(7, 22, 43, 0.52);
+        backdrop-filter: blur(3px);
+      }
+
+      .qr-modal-card {
+        width: min(520px, 96vw);
+        border-radius: 18px;
+        border: 1px solid rgba(20, 126, 217, 0.24);
+        background: rgba(255, 255, 255, 0.95);
+        box-shadow: 0 24px 40px rgba(14, 44, 87, 0.24);
+        padding: 18px;
+      }
+
+      .qr-modal-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 8px;
+      }
+
+      .qr-modal-title {
+        color: var(--ink-900);
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: 0.2px;
+      }
+
+      .qr-close-btn {
+        border: 1px solid rgba(14, 44, 87, 0.18);
+        background: rgba(255, 255, 255, 0.8);
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+        font-size: 18px;
+        line-height: 1;
+        color: var(--ink-700);
+        cursor: pointer;
+      }
+
+      .qr-modal-desc {
+        color: var(--ink-600);
+        font-size: 13px;
+        line-height: 1.45;
+        margin-bottom: 12px;
+      }
+
+      .qr-image-wrap {
+        border: 1px solid rgba(20, 126, 217, 0.22);
+        border-radius: 14px;
+        background: rgba(247, 251, 255, 0.9);
+        padding: 12px;
+        display: flex;
+        justify-content: center;
+        margin-bottom: 12px;
+      }
+
+      .qr-image {
+        width: min(320px, 76vw);
+        height: min(320px, 76vw);
+        border-radius: 10px;
+        border: 1px solid rgba(14, 44, 87, 0.12);
+        background: #fff;
+        object-fit: cover;
+        image-rendering: pixelated;
+      }
+
+      .qr-link-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+
+      .qr-link-input {
+        flex: 1;
+        border-radius: 10px;
+        border: 1px solid rgba(14, 44, 87, 0.18);
+        background: rgba(255, 255, 255, 0.92);
+        color: var(--ink-900);
+        font-size: 12px;
+        padding: 9px 11px;
+        font-family: "IBM Plex Mono", monospace;
+      }
+
+      .qr-actions {
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+      }
+
+      @keyframes slideIn {
+        from {
+          opacity: 0;
+          transform: translateX(110%);
+        }
+        to {
+          opacity: 1;
+          transform: translateX(0);
+        }
+      }
+
+      @keyframes fadeOut {
+        to {
+          opacity: 0;
+          transform: translateX(110%);
+        }
+      }
+
+      .empty-state {
+        text-align: center;
+        padding: 32px 16px;
+        color: var(--ink-500);
+        font-size: 13px;
+        font-weight: 500;
+      }
+
+      .empty-icon {
+        font-size: 28px;
+        margin-bottom: 8px;
+        opacity: 0.56;
+      }
+
+      .divider {
+        border: none;
+        border-top: 1px solid rgba(14, 44, 87, 0.12);
+        margin: 20px 0;
+      }
+
+      .participant-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+      }
+
+      .participant-head-note {
+        flex: 1;
+        min-width: 200px;
+        color: var(--ink-700);
+        font-size: 12px;
+        line-height: 1.4;
+      }
+
+      .participant-refresh-btn {
+        padding: 7px 12px;
+        font-size: 12px;
+      }
+
+      .participant-list {
+        display: grid;
+        gap: 8px;
+      }
+
+      .participant-item {
+        border-radius: 12px;
+        border: 1px solid rgba(14, 44, 87, 0.15);
+        background: rgba(255, 255, 255, 0.8);
+        padding: 10px 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .participant-main {
+        min-width: 0;
+        flex: 1;
+      }
+
+      .participant-name {
+        color: var(--ink-900);
+        font-size: 13px;
+        font-weight: 700;
+        margin-bottom: 4px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .participant-sub {
+        color: var(--ink-700);
+        font-size: 11px;
+        font-family: "IBM Plex Mono", monospace;
+        word-break: break-all;
+      }
+
+      .participant-actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        flex-wrap: wrap;
+        flex-shrink: 0;
+      }
+
+      .participant-role {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border-radius: 999px;
+        padding: 5px 10px;
+        font-size: 11px;
+        font-weight: 700;
+        border: 1px solid transparent;
+      }
+
+      .participant-remove-btn {
+        padding: 7px 12px;
+        font-size: 12px;
+      }
+
+      @media (max-width: 1180px) {
+        .hero-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .content-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .sidebar {
+          position: static;
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 8px;
+        }
+
+        .nav-divider,
+        .nav-section-label {
+          display: none;
+        }
+
+        .nav-item {
+          margin-bottom: 0;
+        }
+      }
+
+      @media (max-width: 860px) {
+        .login-panel {
+          padding: 22px 18px;
+        }
+
+        .nav {
+          margin: 10px 12px 0;
+          padding: 12px 13px;
+          top: 8px;
+        }
+
+        .hero,
+        .main {
+          padding-left: 14px;
+          padding-right: 14px;
+        }
+
+        .hero-main,
+        .hero-side {
+          padding: 18px;
+        }
+
+        .hero-kpis,
+        .stats-row,
+        .form-row {
+          grid-template-columns: 1fr;
+        }
+
+        .contract-input-group {
+          width: 100%;
+        }
+
+        .contract-input-group input {
+          width: 100%;
+        }
+
+        .input-with-btn {
+          flex-direction: column;
+          align-items: stretch;
+        }
+
+        .action-btn {
+          width: 100%;
+        }
+      }
+
+      @media (max-width: 620px) {
+        .hero h1 {
+          font-size: 33px;
+        }
+
+        .search-wrap {
+          flex-direction: column;
+          align-items: stretch;
+        }
+
+        .search-icon {
+          width: 100%;
+          height: 30px;
+        }
+
+        .btn-trace {
+          width: 100%;
+        }
+
+        .sidebar {
+          grid-template-columns: 1fr;
+        }
+
+        .participant-item {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+
+        .participant-actions {
+          width: 100%;
+          justify-content: space-between;
+        }
+
+        .trace-detail-row {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+
+        .trace-detail-row span:last-child {
+          text-align: left;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="loginScreen" class="login-screen">
+      <div class="login-panel glass-strong">
+        <div class="login-kicker">Xác thực bằng MetaMask</div>
+        <h1 class="login-title">Đăng nhập</h1>
+        <p class="login-copy">
+          Kết nối ví và hợp đồng thông minh để mở bảng điều khiển theo đúng vai
+          trò của bạn (Quản trị viên, Nông dân, Nhà máy, Vận chuyển, Siêu thị).
+        </p>
+
+        <div class="form-group">
+          <label class="form-label" for="loginContractAddress"
+            >Địa chỉ hợp đồng thông minh</label
+          >
+          <input
+            id="loginContractAddress"
+            class="form-input mono-input"
+            type="text"
+            placeholder="0xA1b2..."
+          />
+        </div>
+
+        <button
+          id="loginBtn"
+          class="btn-connect login-btn"
+          onclick="handleLogin()"
+        >
+          Đăng nhập với MetaMask
+        </button>
+        <div id="loginHint" class="login-hint">
+          Nhập địa chỉ hợp đồng và kết nối MetaMask để bắt đầu.
+        </div>
+      </div>
+    </div>
+
+    <div id="appShell" class="lg-root" style="display: none">
+      <div class="orb orb1"></div>
+      <div class="orb orb2"></div>
+      <div class="orb orb3"></div>
+
+      <!-- NAVBAR -->
+      <nav class="nav glass">
+        <div class="brand">
+          <div class="brand-icon">⛓</div>
+          <div>
+            <div class="brand-title">Nhóm 8</div>
+            <div class="brand-sub">Truy xuất nguồn gốc thực phẩm</div>
+          </div>
+        </div>
+        <div class="nav-right">
+          <!-- Hiện sau khi kết nối ví -->
+          <div id="walletPill" class="wallet-pill">
+            <div class="dot-live"></div>
+            <span id="walletAddr" class="w-addr"></span>
+          </div>
+          <!-- Hiện sau khi có cả ví + contract -->
+          <span id="roleBadge" class="role-badge"></span>
+
+          <button id="connectBtn" class="btn-connect" onclick="connectWallet()">
+            Kết nối MetaMask
+          </button>
+          <button
+            id="logoutBtn"
+            class="btn-logout"
+            onclick="disconnectWallet()"
+          >
+            Ngắt kết nối
+          </button>
+        </div>
+      </nav>
+
+      <!-- HERO / SEARCH -->
+      <div class="hero">
+        <div class="hero-grid">
+          <div class="hero-main glass-strong">
+            <div class="hero-badge">
+              Trung tâm truy xuất nguồn gốc thực phẩm
+            </div>
+            <h1>Nhóm 8 <span>Truy xuất nguồn gốc thực phẩm</span></h1>
+            <p>
+              Theo dõi luồng lô hàng, phân quyền tác nhân và nhật ký giao dịch
+              blockchain trên một bảng điều khiển vận hành duy nhất.
+            </p>
+            <div class="hero-kpis">
+              <div class="hero-kpi">
+                <span>Lớp truy xuất</span>
+                <strong>Sổ cái phân quyền</strong>
+              </div>
+              <div class="hero-kpi">
+                <span>Kiểm soát vai trò</span>
+                <strong>Nông trại / Nhà máy / Siêu thị</strong>
+              </div>
+              <div class="hero-kpi">
+                <span>Khả năng kiểm toán</span>
+                <strong>Luồng sản phẩm theo sự kiện</strong>
+              </div>
+            </div>
+            <div class="search-wrap">
+              <span class="search-icon">#</span>
+              <input type="number" id="traceId" placeholder="1" min="1" />
+              <button class="btn-trace" onclick="traceProduct()">
+                Tra Cứu
+              </button>
+            </div>
+
+            <div id="traceResult">
+              <h3 id="resName"></h3>
+              <img
+                id="resImage"
+                class="trace-img"
+                src=""
+                alt=""
+                onerror="this.style.display = 'none'"
+                style="display: none"
+              />
+              <div id="traceTimeline" class="trace-timeline"></div>
+              <div id="traceDetailList"></div>
+            </div>
+          </div>
+
+          <div class="hero-side glass">
+            <div class="side-title">Toàn cảnh mạng</div>
+            <p class="side-sub">
+              Trạng thái vận hành cho hệ thống truy xuất nguồn gốc theo kiến
+              trúc hợp đồng thông minh đa vai trò.
+            </p>
+            <div class="network-list">
+              <div class="network-item">
+                <span>Môi trường thực thi</span>
+                <strong>Tương thích EVM</strong>
+              </div>
+              <div class="network-item">
+                <span>Cơ chế quản trị</span>
+                <strong>Quyền truy cập do quản trị kiểm soát</strong>
+              </div>
+              <div class="network-item">
+                <span>Loại dữ liệu</span>
+                <strong>Sự kiện chuỗi cung ứng</strong>
+              </div>
+              <div class="network-item">
+                <span>Phạm vi truy xuất</span>
+                <strong>Từ gieo trồng đến bán lẻ</strong>
+              </div>
+            </div>
+            <div class="network-note">
+              Mỗi giao dịch được ký bởi ví MetaMask, ghi nhận theo dấu thời gian
+              trên chuỗi, giúp tăng tính minh bạch và truy vết lô hàng.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MAIN -->
+      <div class="main">
+        <!-- Contract config bar -->
+        <div class="contract-bar glass">
+          <div class="contract-bar-left">
+            <div class="contract-bar-title">Cổng hợp đồng</div>
+            <div
+              id="contractStatusLabel"
+              class="contract-status-label disconnected"
+            >
+              <div class="contract-dot"></div>
+              <span>Sẵn sàng - nhập địa chỉ hợp đồng đã triển khai</span>
+            </div>
+          </div>
+          <div class="contract-input-group">
+            <input type="text" id="contractAddress" placeholder="0xA1b2..." />
+            <button class="btn-link-contract" onclick="loadContract()">
+              Kết nối
+            </button>
+          </div>
+        </div>
+
+        <div class="content-grid">
+          <!-- SIDEBAR -->
+          <div class="sidebar glass">
+            <div class="nav-section-label">Chức năng</div>
+            <div
+              class="nav-item active"
+              data-tab="dashboard"
+              onclick="switchTab('dashboard', this)"
+            >
+              <span class="nav-icon">📊</span>
+              <span class="nav-copy"
+                ><strong>Bảng điều khiển</strong
+                ><small>Toàn cảnh hệ thống</small></span
+              >
+            </div>
+            <div class="nav-divider"></div>
+            <div
+              class="nav-item"
+              data-tab="farmer"
+              onclick="switchTab('farmer', this)"
+            >
+              <span class="nav-icon">🌱</span>
+              <span class="nav-copy"
+                ><strong>Nông Trại</strong
+                ><small>Tạo lô và thu hoạch</small></span
+              >
+              <span
+                id="badge-farmer"
+                class="nav-badge"
+                aria-label="Sản phẩm chờ thu hoạch"
+              ></span>
+            </div>
+            <div
+              class="nav-item"
+              data-tab="factory"
+              onclick="switchTab('factory', this)"
+            >
+              <span class="nav-icon">🏭</span>
+              <span class="nav-copy"
+                ><strong>Nhà Máy</strong><small>Chế biến sản phẩm</small></span
+              >
+              <span
+                id="badge-factory"
+                class="nav-badge"
+                aria-label="Sản phẩm chờ chế biến"
+              ></span>
+            </div>
+            <div
+              class="nav-item"
+              data-tab="distributor"
+              onclick="switchTab('distributor', this)"
+            >
+              <span class="nav-icon">🚚</span>
+              <span class="nav-copy"
+                ><strong>Vận Chuyển</strong><small>Luồng giao nhận</small></span
+              >
+            </div>
+            <div
+              class="nav-item"
+              data-tab="retailer"
+              onclick="switchTab('retailer', this)"
+            >
+              <span class="nav-icon">🛒</span>
+              <span class="nav-copy"
+                ><strong>Siêu Thị</strong
+                ><small>Lên kệ và định giá</small></span
+              >
+              <span
+                id="badge-retailer"
+                class="nav-badge"
+                aria-label="Sản phẩm chờ nhập kho"
+              ></span>
+            </div>
+            <div class="nav-divider"></div>
+            <div
+              class="nav-item"
+              data-tab="admin"
+              onclick="switchTab('admin', this)"
+            >
+              <span class="nav-icon">🛡️</span>
+              <span class="nav-copy"
+                ><strong>Quản Trị</strong
+                ><small>Cấp và thu hồi quyền</small></span
+              >
+            </div>
+          </div>
+
+          <!-- CONTENT -->
+          <div class="content-area">
+            <!-- DASHBOARD -->
+            <div id="tab-dashboard" class="tab-content active">
+              <div class="stats-row">
+                <div
+                  id="stat-card-all"
+                  class="stat-card glass-card active"
+                  onclick="setDashboardFilter('all')"
+                >
+                  <div class="stat-label">Tổng lô hàng</div>
+                  <div id="stat-total" class="stat-num" style="color: #0f996d">
+                    —
+                  </div>
+                </div>
+                <div
+                  id="stat-card-shipped"
+                  class="stat-card glass-card"
+                  onclick="setDashboardFilter('shipped')"
+                >
+                  <div class="stat-label">Đang vận chuyển</div>
+                  <div
+                    id="stat-shipped"
+                    class="stat-num"
+                    style="color: #147ed9"
+                  >
+                    —
+                  </div>
+                </div>
+                <div
+                  id="stat-card-harvested"
+                  class="stat-card glass-card"
+                  style="display: none"
+                  onclick="setDashboardFilter('harvested')"
+                >
+                  <div class="stat-label">Đang thu hoạch</div>
+                  <div
+                    id="stat-harvested"
+                    class="stat-num"
+                    style="color: #d28710"
+                  >
+                    —
+                  </div>
+                </div>
+                <div
+                  id="stat-card-forsale"
+                  class="stat-card glass-card"
+                  onclick="setDashboardFilter('forsale')"
+                >
+                  <div class="stat-label">Đang mở bán</div>
+                  <div
+                    id="stat-forsale"
+                    class="stat-num"
+                    style="color: #d28710"
+                  >
+                    —
+                  </div>
+                </div>
+              </div>
+              <div class="panel glass">
+                <div class="panel-title">Danh sách lô hàng trên blockchain</div>
+                <div id="productList">
+                  <div class="empty-state">
+                    <div class="empty-icon">🔗</div>
+                    Kết nối hợp đồng để xem danh sách lô hàng
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- FARMER -->
+            <div id="tab-farmer" class="tab-content">
+              <div class="panel glass panel-accent-green">
+                <div class="panel-title">Đăng ký lô hàng mới</div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="form-label">Tên sản phẩm</label
+                    ><input
+                      id="f-name"
+                      class="form-input"
+                      placeholder="VD: Sầu riêng Ri6"
+                    />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Khu vực trồng</label
+                    ><input
+                      id="f-location"
+                      class="form-input"
+                      placeholder="VD: Bến Tre"
+                    />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Link hình ảnh (URL)</label
+                  ><input
+                    id="f-image"
+                    class="form-input"
+                    placeholder="https://..."
+                  />
+                </div>
+                <button
+                  class="action-btn btn-green"
+                  style="margin-top: 4px"
+                  onclick="createProduct()"
+                >
+                  ✓ Xác nhận đăng ký
+                </button>
+              </div>
+              <div class="panel glass panel-accent-yellow">
+                <div class="panel-title">Báo cáo thu hoạch</div>
+                <div
+                  class="form-group"
+                  style="max-width: 320px; margin-bottom: 0"
+                >
+                  <label class="form-label">ID sản phẩm (lọc nhanh)</label>
+                  <input
+                    id="f-harvest-id"
+                    class="form-input"
+                    type="number"
+                    placeholder="Nhập ID để lọc"
+                    oninput="renderHarvestList()"
+                  />
+                </div>
+                <div class="harvest-filter-note">
+                  ID chỉ dùng để lọc. Hãy bấm chọn sản phẩm trong danh sách bên
+                  dưới rồi xác nhận thu hoạch.
+                </div>
+
+                <div id="harvestList" class="harvest-list">
+                  <div class="empty-state">
+                    <div class="empty-icon">🌾</div>
+                    Đang tải danh sách sản phẩm chờ thu hoạch...
+                  </div>
+                </div>
+
+                <button
+                  class="action-btn btn-yellow"
+                  style="margin-top: 10px"
+                  onclick="harvestProduct()"
+                >
+                  Thu hoạch sản phẩm đã chọn
+                </button>
+              </div>
+            </div>
+
+            <!-- FACTORY -->
+            <div id="tab-factory" class="tab-content">
+              <div class="panel glass panel-accent-gray">
+                <div class="panel-title">Quy trình chế biến</div>
+                <div
+                  class="form-row"
+                  style="max-width: 540px; margin-bottom: 0"
+                >
+                  <div class="form-group" style="margin-bottom: 0">
+                    <label class="form-label">ID sản phẩm (lọc nhanh)</label>
+                    <input
+                      id="m-id"
+                      class="form-input"
+                      type="number"
+                      placeholder="Nhập ID để lọc"
+                      oninput="renderProcessList()"
+                    />
+                  </div>
+                  <div class="form-group" style="margin-bottom: 0">
+                    <label class="form-label"
+                      >Hạn sử dụng (Nhà máy quyết định)</label
+                    >
+                    <input id="m-expiry-date" class="form-input" type="date" />
+                  </div>
+                </div>
+                <div class="harvest-filter-note">
+                  Chọn sản phẩm đã thu hoạch, đặt hạn sử dụng rồi xác nhận chế
+                  biến.
+                </div>
+
+                <div id="processList" class="harvest-list">
+                  <div class="empty-state">
+                    <div class="empty-icon">🏭</div>
+                    Đang tải danh sách sản phẩm chờ chế biến...
+                  </div>
+                </div>
+
+                <button
+                  class="action-btn btn-gray"
+                  style="margin-top: 10px"
+                  onclick="processProduct()"
+                >
+                  Xác nhận chế biến sản phẩm đã chọn
+                </button>
+              </div>
+            </div>
+
+            <!-- DISTRIBUTOR -->
+            <div id="tab-distributor" class="tab-content">
+              <div class="panel glass panel-accent-blue">
+                <div class="panel-title">Xuất kho vận chuyển</div>
+                <div
+                  class="form-group"
+                  style="max-width: 320px; margin-bottom: 0"
+                >
+                  <label class="form-label">ID sản phẩm (lọc nhanh)</label>
+                  <input
+                    id="d-id"
+                    class="form-input"
+                    type="number"
+                    placeholder="Nhập ID để lọc"
+                    oninput="renderShipList()"
+                  />
+                </div>
+                <div class="harvest-filter-note">
+                  Chọn sản phẩm đã chế biến trong danh sách rồi xác nhận vận
+                  chuyển.
+                </div>
+
+                <div id="shipList" class="harvest-list">
+                  <div class="empty-state">
+                    <div class="empty-icon">🚚</div>
+                    Đang tải danh sách sản phẩm chờ vận chuyển...
+                  </div>
+                </div>
+
+                <button
+                  class="action-btn btn-blue"
+                  style="margin-top: 10px"
+                  onclick="shipProduct()"
+                >
+                  Xác nhận vận chuyển sản phẩm đã chọn
+                </button>
+              </div>
+            </div>
+
+            <!-- RETAILER -->
+            <div id="tab-retailer" class="tab-content">
+              <div class="panel glass panel-accent-yellow">
+                <div class="panel-title">Nhập kho và lên kệ</div>
+                <div
+                  class="form-row"
+                  style="margin-bottom: 14px; max-width: 420px"
+                >
+                  <div class="form-group">
+                    <label class="form-label">ID sản phẩm (lọc nhanh)</label
+                    ><input
+                      id="r-id"
+                      class="form-input"
+                      type="number"
+                      placeholder="Nhập ID để lọc"
+                      oninput="renderReceiveList()"
+                    />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Giá bán (ETH)</label
+                    ><input
+                      id="r-price"
+                      class="form-input"
+                      type="number"
+                      placeholder="0.005"
+                      step="0.001"
+                    />
+                  </div>
+                </div>
+                <div class="harvest-filter-note">
+                  Chọn sản phẩm đang vận chuyển trong danh sách rồi cập nhật lên
+                  kệ.
+                </div>
+
+                <div
+                  id="receiveList"
+                  class="harvest-list"
+                  style="margin-top: 10px"
+                >
+                  <div class="empty-state">
+                    <div class="empty-icon">🛒</div>
+                    Đang tải danh sách sản phẩm chờ nhập kho...
+                  </div>
+                </div>
+
+                <button
+                  class="action-btn btn-yellow"
+                  style="margin-top: 10px"
+                  onclick="receiveProduct()"
+                >
+                  Cập nhật lên kệ sản phẩm đã chọn
+                </button>
+              </div>
+            </div>
+
+            <!-- ADMIN -->
+            <div id="tab-admin" class="tab-content">
+              <div class="panel glass panel-accent-red">
+                <div class="panel-title">
+                  Cấp quyền hệ thống (chỉ Quản trị viên)
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Địa chỉ ví MetaMask</label
+                  ><input
+                    id="p-address"
+                    class="form-input"
+                    placeholder="0x..."
+                    style="font-family: monospace; font-size: 12px"
+                  />
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="form-label">Tên đơn vị</label
+                    ><input
+                      id="p-name"
+                      class="form-input"
+                      placeholder="VD: Công ty TNHH ABC"
+                    />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Vai trò</label>
+                    <div id="roleDropdown" class="role-dropdown">
+                      <button
+                        type="button"
+                        id="roleDropdownTrigger"
+                        class="role-dropdown-trigger"
+                        aria-haspopup="listbox"
+                        aria-expanded="false"
+                        onclick="toggleRoleDropdown()"
+                      >
+                        <span id="roleDropdownValue">🌾 Nông trại</span>
+                        <span class="role-dropdown-caret">▾</span>
+                      </button>
+
+                      <div
+                        id="roleDropdownMenu"
+                        class="role-dropdown-menu"
+                        role="listbox"
+                        aria-label="Danh sách vai trò"
+                      >
+                        <button
+                          type="button"
+                          class="role-dropdown-option active"
+                          data-value="1"
+                          onclick="selectRoleOption('1')"
+                        >
+                          🌾 Nông trại
+                        </button>
+                        <button
+                          type="button"
+                          class="role-dropdown-option"
+                          data-value="2"
+                          onclick="selectRoleOption('2')"
+                        >
+                          🏭 Nhà máy
+                        </button>
+                        <button
+                          type="button"
+                          class="role-dropdown-option"
+                          data-value="3"
+                          onclick="selectRoleOption('3')"
+                        >
+                          🚛 Vận chuyển
+                        </button>
+                        <button
+                          type="button"
+                          class="role-dropdown-option"
+                          data-value="4"
+                          onclick="selectRoleOption('4')"
+                        >
+                          🏪 Siêu thị
+                        </button>
+                      </div>
+
+                      <select
+                        id="p-role"
+                        class="role-select-native"
+                        tabindex="-1"
+                        aria-hidden="true"
+                      >
+                        <option value="1" selected>🌾 Nông trại</option>
+                        <option value="2">🏭 Nhà máy</option>
+                        <option value="3">🚛 Vận chuyển</option>
+                        <option value="4">🏪 Siêu thị</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+                <button
+                  class="action-btn btn-red"
+                  style="margin-top: 14px"
+                  onclick="addParticipant()"
+                >
+                  + Cấp quyền
+                </button>
+
+                <hr class="divider" />
+                <div class="panel-title" style="margin-bottom: 12px">
+                  Thu hồi quyền
+                </div>
+                <div class="participant-head">
+                  <span class="participant-head-note"
+                    >Chỉ Quản trị viên mới được thu hồi quyền. Chọn trực tiếp
+                    người dùng đang hoạt động trong hệ thống:</span
+                  >
+                  <button
+                    class="action-btn btn-red participant-refresh-btn"
+                    onclick="loadParticipantList()"
+                  >
+                    Làm mới
+                  </button>
+                </div>
+                <div id="participantList" class="participant-list">
+                  <div class="empty-state">
+                    <div class="empty-icon">👥</div>
+                    Danh sách người tham gia sẽ hiển thị sau khi kết nối hợp
+                    đồng
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <!-- /content-area -->
+        </div>
+        <!-- /content-grid -->
+      </div>
+      <!-- /main -->
+    </div>
+    <!-- /lg-root -->
+
+    <div id="toast-container"></div>
+
+    <div
+      id="qrModal"
+      class="qr-modal-overlay"
+      onclick="if (event.target.id === 'qrModal') closeQrModal();"
+    >
+      <div
+        class="qr-modal-card glass-strong"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="qrModalTitle"
+      >
+        <div class="qr-modal-head">
+          <div id="qrModalTitle" class="qr-modal-title">
+            Mã QR truy xuất sản phẩm
+          </div>
+          <button
+            type="button"
+            class="qr-close-btn"
+            onclick="closeQrModal()"
+            aria-label="Đóng"
+          >
+            ×
+          </button>
+        </div>
+        <div id="qrModalDesc" class="qr-modal-desc">
+          Quét mã hoặc mở link để xem trang công khai của sản phẩm.
+        </div>
+
+        <div class="qr-image-wrap">
+          <img
+            id="qrModalImage"
+            class="qr-image"
+            src=""
+            alt="Mã QR truy xuất sản phẩm"
+          />
+        </div>
+
+        <div class="qr-link-row">
+          <input id="qrModalLink" class="qr-link-input" type="text" readonly />
+          <button
+            type="button"
+            class="action-btn btn-blue"
+            onclick="copyQrLink()"
+          >
+            Sao chép link
+          </button>
+        </div>
+
+        <div class="qr-actions">
+          <button
+            type="button"
+            class="action-btn btn-green"
+            onclick="openQrPublicPage()"
+          >
+            Mở trang công khai
+          </button>
+          <button
+            type="button"
+            class="action-btn btn-red"
+            onclick="closeQrModal()"
+          >
+            Đóng
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const ABI = [
+        "function admin() view returns (address)",
+        "function getTotalProducts() view returns (uint256)",
+        "function getProductIdByIndex(uint256) view returns (uint256)",
+        "function getProductState(uint256) view returns (uint8)",
+        "function getProductHistory(uint256) view returns (string,string,uint8,string,string,uint256,string,uint256,string,uint256,string,uint256,uint256,uint256)",
+        "function products(uint256) view returns (uint256 id,string name,string imageURI,uint8 currentState,address farmer,uint256 plantedDate,string farmLocation,address manufacturer,uint256 processedDate,uint256 expiryDate,address distributor,uint256 shippedDate,address retailer,uint256 receivedDate,uint256 price)",
+        "function participants(address) view returns (address account,string name,uint8 role,bool isActive)",
+        "function canRemoveParticipant(address) view returns (bool,string)",
+        "function addParticipant(address,string,uint8) external",
+        "function removeParticipant(address) external",
+        "function createProduct(string,string,string) external returns (uint256)",
+        "function harvestProduct(uint256) external",
+        "function processProduct(uint256,uint256) external",
+        "function shipProduct(uint256) external",
+        "function receiveProduct(uint256,uint256) external",
+        "event ParticipantAdded(address indexed account,string name,uint8 role)",
+        "event ParticipantRemoved(address indexed account)",
+      ];
+
+      let provider, signer, contract, userAddress;
+      let currentRoleKey = "guest";
+      let dashboardProducts = [];
+      let currentDashboardFilter = "all";
+      let selectedProductId = null;
+      let harvestCandidates = [];
+      let selectedHarvestProductId = null;
+      let processCandidates = [];
+      let selectedProcessProductId = null;
+      let shipCandidates = [];
+      let selectedShipProductId = null;
+      let receiveCandidates = [];
+      let selectedReceiveProductId = null;
+      let lastQrPublicLink = "";
+
+      function setNavBadge(tabKey, count) {
+        const el = document.getElementById(`badge-${tabKey}`);
+        if (!el) return;
+
+        const n = Number(count) || 0;
+        if (n > 0) {
+          el.textContent = String(n);
+          el.style.display = "inline-flex";
+        } else {
+          el.textContent = "";
+          el.style.display = "none";
+        }
+      }
+
+      function resetNavBadges() {
+        setNavBadge("farmer", 0);
+        setNavBadge("factory", 0);
+        setNavBadge("retailer", 0);
+      }
+
+      const STATE_LABELS = [
+        "Đã gieo trồng",
+        "Đã thu hoạch",
+        "Đã chế biến",
+        "Đang vận chuyển",
+        "Đã nhận hàng",
+        "Đang bán",
+      ];
+      const STATE_CSS = [
+        "status-planted",
+        "status-harvested",
+        "status-processed",
+        "status-shipped",
+        "status-received",
+        "status-forsale",
+      ];
+      const ROLE_LABELS = [
+        "Quản trị viên",
+        "Nông dân",
+        "Nhà máy",
+        "Nhà phân phối",
+        "Siêu thị",
+      ];
+      const ROLE_CSS = [
+        "role-admin",
+        "role-farmer",
+        "role-manufacturer",
+        "role-distributor",
+        "role-retailer",
+      ];
+      const ROLE_ICONS = ["👑", "🌾", "🏭", "🚛", "🏪"];
+      const ROLE_KEYS = [
+        "admin",
+        "farmer",
+        "manufacturer",
+        "distributor",
+        "retailer",
+      ];
+      const ROLE_TAB_ACCESS = {
+        admin: ["dashboard", "admin"],
+        farmer: ["dashboard", "farmer"],
+        manufacturer: ["dashboard", "factory"],
+        distributor: ["dashboard", "distributor"],
+        retailer: ["dashboard", "retailer"],
+        guest: ["dashboard"],
+      };
+      const DASHBOARD_CARD_IDS = [
+        "stat-card-all",
+        "stat-card-shipped",
+        "stat-card-harvested",
+        "stat-card-forsale",
+      ];
+      const DASHBOARD_ROLE_CARDS = {
+        admin: [
+          {
+            cardId: "stat-card-all",
+            label: "Tổng lô hàng",
+            filter: "all",
+            countId: "stat-total",
+          },
+          {
+            cardId: "stat-card-shipped",
+            label: "Đang vận chuyển",
+            filter: "shipped",
+            countId: "stat-shipped",
+          },
+          {
+            cardId: "stat-card-forsale",
+            label: "Đang mở bán",
+            filter: "forsale",
+            countId: "stat-forsale",
+          },
+        ],
+        farmer: [
+          {
+            cardId: "stat-card-all",
+            label: "Tổng lô hàng",
+            filter: "all",
+            countId: "stat-total",
+          },
+          {
+            cardId: "stat-card-shipped",
+            label: "Đang trồng",
+            filter: "planted",
+            countId: "stat-shipped",
+          },
+          {
+            cardId: "stat-card-harvested",
+            label: "Đang thu hoạch",
+            filter: "harvested",
+            countId: "stat-harvested",
+          },
+          {
+            cardId: "stat-card-forsale",
+            label: "Đang mở bán",
+            filter: "forsale",
+            countId: "stat-forsale",
+          },
+        ],
+        manufacturer: [
+          {
+            cardId: "stat-card-all",
+            label: "Tổng lô hàng",
+            filter: "all",
+            countId: "stat-total",
+          },
+          {
+            cardId: "stat-card-shipped",
+            label: "Đang chế biến",
+            filter: "processed",
+            countId: "stat-shipped",
+          },
+        ],
+        distributor: [
+          {
+            cardId: "stat-card-all",
+            label: "Tổng lô hàng",
+            filter: "all",
+            countId: "stat-total",
+          },
+          {
+            cardId: "stat-card-shipped",
+            label: "Đang vận chuyển",
+            filter: "shipped",
+            countId: "stat-shipped",
+          },
+        ],
+        retailer: [
+          {
+            cardId: "stat-card-all",
+            label: "Tổng lô hàng",
+            filter: "all",
+            countId: "stat-total",
+          },
+          {
+            cardId: "stat-card-forsale",
+            label: "Đang mở bán",
+            filter: "forsale",
+            countId: "stat-forsale",
+          },
+        ],
+        guest: [
+          {
+            cardId: "stat-card-all",
+            label: "Tổng lô hàng",
+            filter: "all",
+            countId: "stat-total",
+          },
+          {
+            cardId: "stat-card-shipped",
+            label: "Đang vận chuyển",
+            filter: "shipped",
+            countId: "stat-shipped",
+          },
+          {
+            cardId: "stat-card-forsale",
+            label: "Đang mở bán",
+            filter: "forsale",
+            countId: "stat-forsale",
+          },
+        ],
+      };
+      const DASHBOARD_FILTER_STATE = {
+        planted: 0,
+        harvested: 1,
+        processed: 2,
+        shipped: 3,
+        forsale: 5,
+      };
+
+      function shortAddress(addr) {
+        if (!addr || addr.length < 10) return addr || "—";
+        return addr.slice(0, 6) + "..." + addr.slice(-4);
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/\"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function normalizeParticipant(raw) {
+        return {
+          account: raw?.account ?? raw?.[0] ?? "",
+          name: raw?.name ?? raw?.[1] ?? "",
+          role: Number(raw?.role ?? raw?.[2] ?? 0),
+          isActive: Boolean(raw?.isActive ?? raw?.[3]),
+        };
+      }
+
+      function roleIndexFromKey(roleKey) {
+        const idx = ROLE_KEYS.indexOf(roleKey);
+        return idx >= 0 ? idx : -1;
+      }
+
+      function roleKeyFromParticipant(participant) {
+        if (!participant.isActive) return "guest";
+        if (participant.role >= 1 && participant.role <= 4)
+          return ROLE_KEYS[participant.role];
+        return "guest";
+      }
+
+      /* ── VIEW STATE ── */
+      function setAuthView(isLoggedIn) {
+        document.getElementById("loginScreen").style.display = isLoggedIn
+          ? "none"
+          : "flex";
+        document.getElementById("appShell").style.display = isLoggedIn
+          ? "block"
+          : "none";
+      }
+
+      function setLoginHint(msg, type = "info") {
+        const el = document.getElementById("loginHint");
+        el.textContent = msg;
+        el.className = type === "error" ? "login-hint error" : "login-hint";
+      }
+
+      function syncContractInputs(addr) {
+        document.getElementById("contractAddress").value = addr || "";
+        document.getElementById("loginContractAddress").value = addr || "";
+      }
+
+      function setRoleDropdownFromSelect() {
+        const nativeSelect = document.getElementById("p-role");
+        const valueEl = document.getElementById("roleDropdownValue");
+        if (!nativeSelect || !valueEl) return;
+
+        const selected = nativeSelect.options[nativeSelect.selectedIndex];
+        valueEl.textContent = selected
+          ? selected.textContent.trim()
+          : "Chọn vai trò";
+
+        document
+          .querySelectorAll("#roleDropdownMenu .role-dropdown-option")
+          .forEach((btn) => {
+            btn.classList.toggle(
+              "active",
+              btn.dataset.value === String(nativeSelect.value),
+            );
+          });
+      }
+
+      function toggleRoleDropdown(forceOpen) {
+        const dropdown = document.getElementById("roleDropdown");
+        const trigger = document.getElementById("roleDropdownTrigger");
+        if (!dropdown || !trigger) return;
+
+        const shouldOpen =
+          typeof forceOpen === "boolean"
+            ? forceOpen
+            : !dropdown.classList.contains("open");
+        dropdown.classList.toggle("open", shouldOpen);
+        trigger.setAttribute("aria-expanded", shouldOpen ? "true" : "false");
+      }
+
+      function closeRoleDropdown() {
+        toggleRoleDropdown(false);
+      }
+
+      function selectRoleOption(value) {
+        const nativeSelect = document.getElementById("p-role");
+        if (!nativeSelect) return;
+
+        nativeSelect.value = String(value);
+        setRoleDropdownFromSelect();
+        closeRoleDropdown();
+      }
+
+      function initRoleDropdown() {
+        const nativeSelect = document.getElementById("p-role");
+        if (!nativeSelect) return;
+
+        setRoleDropdownFromSelect();
+        nativeSelect.addEventListener("change", setRoleDropdownFromSelect);
+
+        document.addEventListener("click", (event) => {
+          const dropdown = document.getElementById("roleDropdown");
+          if (!dropdown || dropdown.contains(event.target)) return;
+          closeRoleDropdown();
+        });
+
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") {
+            closeRoleDropdown();
+            closeQrModal();
+          }
+        });
+      }
+
+      function resetDashboardUI() {
+        dashboardProducts = [];
+        currentDashboardFilter = "all";
+        selectedProductId = null;
+
+        document.getElementById("productList").innerHTML =
+          `<div class="empty-state"><div class="empty-icon">🔗</div>Kết nối hợp đồng để xem danh sách lô hàng</div>`;
+        document.getElementById("stat-total").textContent = "—";
+        document.getElementById("stat-shipped").textContent = "—";
+        document.getElementById("stat-harvested").textContent = "—";
+        document.getElementById("stat-forsale").textContent = "—";
+        applyDashboardRoleCards();
+        updateDashboardFilterCards();
+        resetNavBadges();
+        resetHarvestUI();
+        const participantList = document.getElementById("participantList");
+        if (participantList) {
+          participantList.innerHTML = `<div class="empty-state"><div class="empty-icon">👥</div>Danh sách người tham gia sẽ hiển thị sau khi kết nối hợp đồng</div>`;
+        }
+      }
+
+      function resetHarvestUI() {
+        harvestCandidates = [];
+        selectedHarvestProductId = null;
+        const harvestInput = document.getElementById("f-harvest-id");
+        if (harvestInput) harvestInput.value = "";
+        const harvestList = document.getElementById("harvestList");
+        if (harvestList) {
+          harvestList.innerHTML = `<div class="empty-state"><div class="empty-icon">🌾</div>Chưa có dữ liệu thu hoạch</div>`;
+        }
+
+        processCandidates = [];
+        selectedProcessProductId = null;
+        const processInput = document.getElementById("m-id");
+        if (processInput) processInput.value = "";
+        const processExpiryInput = document.getElementById("m-expiry-date");
+        if (processExpiryInput) processExpiryInput.value = "";
+        const processList = document.getElementById("processList");
+        if (processList) {
+          processList.innerHTML = `<div class="empty-state"><div class="empty-icon">🏭</div>Chưa có dữ liệu chế biến</div>`;
+        }
+
+        shipCandidates = [];
+        selectedShipProductId = null;
+        const shipInput = document.getElementById("d-id");
+        if (shipInput) shipInput.value = "";
+        const shipList = document.getElementById("shipList");
+        if (shipList) {
+          shipList.innerHTML = `<div class="empty-state"><div class="empty-icon">🚚</div>Chưa có dữ liệu vận chuyển</div>`;
+        }
+
+        receiveCandidates = [];
+        selectedReceiveProductId = null;
+        const receiveInput = document.getElementById("r-id");
+        if (receiveInput) receiveInput.value = "";
+        const receiveList = document.getElementById("receiveList");
+        if (receiveList) {
+          receiveList.innerHTML = `<div class="empty-state"><div class="empty-icon">🛒</div>Chưa có dữ liệu nhập kho</div>`;
+        }
+      }
+
+      function updateDashboardFilterCards() {
+        document.querySelectorAll(".stats-row .stat-card").forEach((card) => {
+          const filter = card.dataset.filter;
+          const hidden = card.style.display === "none";
+          if (hidden || !filter) {
+            card.classList.remove("active");
+            return;
+          }
+          if (currentDashboardFilter === filter) card.classList.add("active");
+          else card.classList.remove("active");
+        });
+      }
+
+      function getDashboardRoleCards() {
+        return (
+          DASHBOARD_ROLE_CARDS[currentRoleKey] || DASHBOARD_ROLE_CARDS.guest
+        );
+      }
+
+      function applyDashboardRoleCards() {
+        DASHBOARD_CARD_IDS.forEach((cardId) => {
+          const card = document.getElementById(cardId);
+          if (!card) return;
+          card.style.display = "none";
+          card.classList.remove("active");
+          delete card.dataset.filter;
+        });
+
+        const cards = getDashboardRoleCards();
+        cards.forEach((cfg) => {
+          const card = document.getElementById(cfg.cardId);
+          if (!card) return;
+          const labelEl = card.querySelector(".stat-label");
+          if (labelEl) labelEl.textContent = cfg.label;
+          card.dataset.filter = cfg.filter;
+          card.style.display = "";
+          card.onclick = () => setDashboardFilter(cfg.filter);
+        });
+
+        const filters = cards.map((cfg) => cfg.filter);
+        if (!filters.includes(currentDashboardFilter)) {
+          currentDashboardFilter = "all";
+        }
+      }
+
+      function setDashboardFilter(filter) {
+        currentDashboardFilter = filter;
+        updateDashboardFilterCards();
+        renderProductList();
+      }
+
+      function getFilteredDashboardProducts() {
+        const state = DASHBOARD_FILTER_STATE[currentDashboardFilter];
+        if (state !== undefined)
+          return dashboardProducts.filter((p) => p.state === state);
+        return dashboardProducts;
+      }
+
+      function formatUnixTime(ts) {
+        return ts > 0n
+          ? new Date(Number(ts) * 1000).toLocaleString("vi-VN")
+          : "—";
+      }
+
+      function getHistoryExpiry(history) {
+        return history?.[13] ?? 0n;
+      }
+
+      async function getAllProductIdsDesc() {
+        if (!contract) return [];
+
+        const total = Number(await contract.getTotalProducts());
+        const productIds = [];
+
+        for (let idx = total; idx >= 1; idx--) {
+          const productId = await contract.getProductIdByIndex(BigInt(idx));
+          productIds.push(Number(productId));
+        }
+
+        return productIds;
+      }
+
+      function encodeSnapshot(data) {
+        const json = JSON.stringify(data);
+
+        if (window.LZString?.compressToEncodedURIComponent) {
+          const compressed =
+            window.LZString.compressToEncodedURIComponent(json);
+          if (compressed) return `z.${compressed}`;
+        }
+
+        return `b.${btoa(unescape(encodeURIComponent(json)))
+          .replace(/\+/g, "-")
+          .replace(/\//g, "_")
+          .replace(/=+$/g, "")}`;
+      }
+
+      function buildSnapshotPayload(productId, history) {
+        const h = history || [];
+        // Compact array format to keep QR URLs shorter.
+        return [
+          String(productId),
+          String(h[0] || ""),
+          String(h[1] || ""),
+          Number(h[2] || 0),
+          String(h[3] || ""),
+          String(h[4] || ""),
+          String(h[5] ?? 0),
+          String(h[6] || ""),
+          String(h[7] ?? 0),
+          String(h[8] || ""),
+          String(h[9] ?? 0),
+          String(h[10] || ""),
+          String(h[11] ?? 0),
+          String(h[12] ?? 0),
+          String(h[13] ?? 0),
+        ];
+      }
+
+      function shortenUrlText(url) {
+        if (!url) return "";
+        if (url.length <= 84) return url;
+        return `${url.slice(0, 58)}...${url.slice(-23)}`;
+      }
+
+      async function getCurrentContractAddress() {
+        if (contract) {
+          try {
+            return await contract.getAddress();
+          } catch (e) {
+            // fallback phía dưới nếu node/provider không hỗ trợ
+          }
+        }
+
+        return (
+          document.getElementById("contractAddress")?.value?.trim() ||
+          document.getElementById("loginContractAddress")?.value?.trim() ||
+          ""
+        );
+      }
+
+      async function buildPublicProductLink(productId) {
+        const publicUrl = new URL("public-product.html", window.location.href);
+        publicUrl.searchParams.set("i", String(productId));
+
+        const contractAddress = await getCurrentContractAddress();
+        let hasSnapshot = false;
+
+        try {
+          const h = await contract.getProductHistory(BigInt(productId));
+          const snapshot = buildSnapshotPayload(productId, h);
+          publicUrl.searchParams.set("s", encodeSnapshot(snapshot));
+          hasSnapshot = true;
+        } catch (e) {
+          // vẫn trả về link public theo ID nếu không lấy được snapshot
+        }
+
+        if (!hasSnapshot && contractAddress) {
+          publicUrl.searchParams.set("c", contractAddress);
+        }
+
+        return publicUrl.toString();
+      }
+
+      function buildPublicProductLinkSync(productId, history) {
+        const publicUrl = new URL("public-product.html", window.location.href);
+        publicUrl.searchParams.set("i", String(productId));
+
+        const contractAddress =
+          document.getElementById("contractAddress")?.value?.trim() ||
+          document.getElementById("loginContractAddress")?.value?.trim() ||
+          "";
+
+        if (history) {
+          const snapshot = buildSnapshotPayload(productId, history);
+          publicUrl.searchParams.set("s", encodeSnapshot(snapshot));
+        } else if (contractAddress) {
+          publicUrl.searchParams.set("c", contractAddress);
+        }
+
+        return publicUrl.toString();
+      }
+
+      async function showQrModalForProduct(productId) {
+        const link = await buildPublicProductLink(productId);
+        lastQrPublicLink = link;
+
+        const modal = document.getElementById("qrModal");
+        const imgEl = document.getElementById("qrModalImage");
+        const linkEl = document.getElementById("qrModalLink");
+        const descEl = document.getElementById("qrModalDesc");
+        if (!modal || !imgEl || !linkEl || !descEl) return;
+
+        imgEl.src = `https://api.qrserver.com/v1/create-qr-code/?size=460x460&data=${encodeURIComponent(link)}`;
+        linkEl.value = link;
+        descEl.textContent = `Sản phẩm #${productId} đã lên kệ. Quét mã để xem trang công khai truy xuất nguồn gốc.`;
+        modal.style.display = "flex";
+      }
+
+      function closeQrModal() {
+        const modal = document.getElementById("qrModal");
+        if (modal) modal.style.display = "none";
+      }
+
+      async function copyQrLink() {
+        const linkEl = document.getElementById("qrModalLink");
+        const link = linkEl?.value?.trim() || lastQrPublicLink;
+        if (!link) return;
+
+        try {
+          await navigator.clipboard.writeText(link);
+          showToast("Đã sao chép liên kết công khai.", "#0f996d");
+        } catch (e) {
+          if (linkEl) {
+            linkEl.focus();
+            linkEl.select();
+            document.execCommand("copy");
+            showToast("Đã sao chép liên kết công khai.", "#0f996d");
+          }
+        }
+      }
+
+      function openQrPublicPage() {
+        if (!lastQrPublicLink) return;
+        window.open(lastQrPublicLink, "_blank", "noopener,noreferrer");
+      }
+
+      function buildDashboardInlineDetail(product) {
+        const h = product.history;
+        const st = product.state;
+        const expiry = getHistoryExpiry(h);
+        const showPublicQr =
+          st === 5 &&
+          (currentRoleKey === "admin" || currentRoleKey === "retailer");
+        const publicLink = showPublicQr
+          ? buildPublicProductLinkSync(product.id, h)
+          : "";
+        const shortLinkText = showPublicQr ? shortenUrlText(publicLink) : "";
+        const publicQrBlock = showPublicQr
+          ? `
+      <div class="trace-detail-row"><span>Link công khai</span><span><a class="inline-public-link" href="${publicLink}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(publicLink)}">Mở trang chi tiết sản phẩm</a></span></div>
+      <div class="inline-link-note">${escapeHtml(shortLinkText)}</div>
+      <div class="product-inline-qr-box">
+        <img class="product-inline-qr-image" src="https://api.qrserver.com/v1/create-qr-code/?size=340x340&data=${encodeURIComponent(publicLink)}" alt="QR truy xuất sản phẩm #${product.id}" />
+        <div class="product-inline-qr-copy">Quét mã hoặc mở link công khai để xem đầy đủ thông tin truy xuất của sản phẩm này.</div>
+      </div>
+  `
+          : "";
+        return `
+    <div class="product-inline-detail">
+      <div class="trace-detail-row"><span>Mã sản phẩm</span><span>#${product.id}</span></div>
+      <div class="trace-detail-row"><span>Tên sản phẩm</span><span>${escapeHtml(h[0])}</span></div>
+      <div class="trace-detail-row"><span>Trạng thái</span><span style="color:#0f996d;font-weight:600;">${STATE_LABELS[st]}</span></div>
+      <div class="trace-detail-row"><span>Nông trại</span><span>${h[3] || "—"} (${h[4] || "—"})</span></div>
+      <div class="trace-detail-row"><span>Ngày bắt đầu</span><span>${formatUnixTime(h[5])}</span></div>
+      <div class="trace-detail-row"><span>Nhà máy</span><span>${h[6] || "—"}</span></div>
+      <div class="trace-detail-row"><span>Hạn sử dụng</span><span>${formatUnixTime(expiry)}</span></div>
+      <div class="trace-detail-row"><span>Đơn vị vận chuyển</span><span>${h[8] || "—"}</span></div>
+      <div class="trace-detail-row"><span>Siêu thị</span><span>${h[10] || "—"}</span></div>
+      <div class="trace-detail-row"><span>Giá bán</span><span style="color:#d28710;font-weight:600;">${h[12] > 0n ? ethers.formatEther(h[12]) + " ETH" : "—"}</span></div>
+      ${publicQrBlock}
+    </div>
+  `;
+      }
+
+      function selectDashboardProduct(productId) {
+        const nextId = Number(productId);
+        selectedProductId = selectedProductId === nextId ? null : nextId;
+        renderProductList();
+      }
+
+      function renderProductList() {
+        const listEl = document.getElementById("productList");
+        if (!listEl) return;
+
+        const visible = getFilteredDashboardProducts();
+        if (!visible.length) {
+          listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">📦</div>Không có sản phẩm phù hợp bộ lọc hiện tại</div>`;
+          selectedProductId = null;
+          return;
+        }
+
+        const visibleIds = new Set(visible.map((p) => p.id));
+        if (selectedProductId && !visibleIds.has(selectedProductId))
+          selectedProductId = null;
+
+        listEl.innerHTML = visible
+          .map((item) => {
+            const h = item.history;
+            const imgUrl = h[1] || "";
+            const imgTag = imgUrl
+              ? `<img src="${imgUrl}" class="product-img-thumb" onerror="this.style.opacity='0.3'">`
+              : `<div class="product-img-thumb" style="display:flex;align-items:center;justify-content:center;font-size:18px;opacity:0.4;">📦</div>`;
+            const activeCls = selectedProductId === item.id ? " active" : "";
+
+            const detailHtml =
+              selectedProductId === item.id
+                ? buildDashboardInlineDetail(item)
+                : "";
+
+            return `
+      <div class="product-item selectable${activeCls}" onclick="selectDashboardProduct(${item.id})">
+        ${imgTag}
+        <div class="product-info">
+          <div class="product-name">#${item.id} — ${escapeHtml(h[0])}</div>
+          <div class="product-meta">${h[4] ? "📍 " + escapeHtml(h[4]) : ""} ${h[3] ? "· " + escapeHtml(h[3]) : ""}</div>
+        </div>
+        <span class="product-status ${STATE_CSS[item.state]}">${STATE_LABELS[item.state]}</span>
+      </div>
+      ${detailHtml}`;
+          })
+          .join("");
+      }
+
+      function getFilteredHarvestCandidates() {
+        const keyword = (
+          document.getElementById("f-harvest-id")?.value || ""
+        ).trim();
+        if (!keyword) return harvestCandidates;
+        return harvestCandidates.filter((item) =>
+          String(item.id).includes(keyword),
+        );
+      }
+
+      function filterCandidatesByInput(candidates, inputId) {
+        const keyword = (document.getElementById(inputId)?.value || "").trim();
+        if (!keyword) return candidates;
+        return candidates.filter((item) => String(item.id).includes(keyword));
+      }
+
+      function buildCandidateItem(item, selectedId, onSelectFn) {
+        const isActive = item.id === selectedId;
+        const expiryLine =
+          item.expiryDate && item.expiryDate > 0n
+            ? `<br>📅 Hạn dùng: ${formatUnixTime(item.expiryDate)}`
+            : "";
+        return `
+    <div class="harvest-item${isActive ? " active" : ""}" onclick="${onSelectFn}(${item.id})">
+      <div class="harvest-name">#${item.id} — ${escapeHtml(item.name)}</div>
+      <div class="harvest-meta">
+        📍 ${escapeHtml(item.location || "Chưa có địa điểm")}<br>
+        🕒 Gieo trồng: ${formatUnixTime(item.plantedAt)}
+        ${expiryLine}
+      </div>
+    </div>
+  `;
+      }
+
+      function selectHarvestProduct(productId) {
+        const id = Number(productId);
+        selectedHarvestProductId = selectedHarvestProductId === id ? null : id;
+        renderHarvestList();
+      }
+
+      function renderHarvestList() {
+        const listEl = document.getElementById("harvestList");
+        if (!listEl) return;
+
+        if (!harvestCandidates.length) {
+          listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">🌾</div>Không còn sản phẩm nào chờ thu hoạch</div>`;
+          return;
+        }
+
+        const visible = getFilteredHarvestCandidates();
+        if (
+          selectedHarvestProductId &&
+          !visible.some((item) => item.id === selectedHarvestProductId)
+        ) {
+          selectedHarvestProductId = null;
+        }
+
+        if (!visible.length) {
+          const keyword = (
+            document.getElementById("f-harvest-id")?.value || ""
+          ).trim();
+          listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">🔎</div>Không tìm thấy sản phẩm phù hợp ID ${keyword ? "#" + escapeHtml(keyword) : "đã nhập"}</div>`;
+          return;
+        }
+
+        listEl.innerHTML = visible
+          .map((item) => {
+            const isActive = item.id === selectedHarvestProductId;
+            return `
+      <div class="harvest-item${isActive ? " active" : ""}" onclick="selectHarvestProduct(${item.id})">
+        <div class="harvest-name">#${item.id} — ${escapeHtml(item.name)}</div>
+        <div class="harvest-meta">
+          📍 ${escapeHtml(item.location || "Chưa có địa điểm")}<br>
+          🕒 Gieo trồng: ${formatUnixTime(item.plantedAt)}
+        </div>
+      </div>
+    `;
+          })
+          .join("");
+      }
+
+      async function loadHarvestCandidates() {
+        const listEl = document.getElementById("harvestList");
+        if (!listEl) return;
+
+        if (!contract || currentRoleKey !== "farmer" || !userAddress) {
+          harvestCandidates = [];
+          selectedHarvestProductId = null;
+          setNavBadge("farmer", 0);
+          listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">🌾</div>Danh sách thu hoạch chỉ hiển thị cho tài khoản Nông dân</div>`;
+          return;
+        }
+
+        listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">⏳</div>Đang tải danh sách chờ thu hoạch...</div>`;
+
+        try {
+          const productIds = await getAllProductIdsDesc();
+          const lowerUser = userAddress.toLowerCase();
+          const items = [];
+
+          for (const id of productIds) {
+            const [h, p] = await Promise.all([
+              contract.getProductHistory(BigInt(id)),
+              contract.products(BigInt(id)),
+            ]);
+
+            const st = Number(h[2]);
+            if (st !== 0) continue;
+
+            const farmerAddr = String(p.farmer || "").toLowerCase();
+            if (farmerAddr !== lowerUser) continue;
+
+            items.push({
+              id,
+              name: String(h[0] || ""),
+              location: String(h[4] || ""),
+              plantedAt: h[5],
+            });
+          }
+
+          harvestCandidates = items;
+          if (
+            selectedHarvestProductId &&
+            !harvestCandidates.some(
+              (item) => item.id === selectedHarvestProductId,
+            )
+          ) {
+            selectedHarvestProductId = null;
+          }
+
+          setNavBadge("farmer", harvestCandidates.length);
+
+          renderHarvestList();
+        } catch (e) {
+          console.error(e);
+          setNavBadge("farmer", 0);
+          listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div>Không tải được danh sách thu hoạch</div>`;
+        }
+      }
+
+      function selectProcessProduct(productId) {
+        const id = Number(productId);
+        selectedProcessProductId = selectedProcessProductId === id ? null : id;
+        renderProcessList();
+      }
+
+      function renderProcessList() {
+        const listEl = document.getElementById("processList");
+        if (!listEl) return;
+
+        if (!processCandidates.length) {
+          listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">🏭</div>Không có sản phẩm nào chờ chế biến</div>`;
+          return;
+        }
+
+        const visible = filterCandidatesByInput(processCandidates, "m-id");
+        if (
+          selectedProcessProductId &&
+          !visible.some((item) => item.id === selectedProcessProductId)
+        ) {
+          selectedProcessProductId = null;
+        }
+
+        if (!visible.length) {
+          const keyword = (document.getElementById("m-id")?.value || "").trim();
+          listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">🔎</div>Không tìm thấy sản phẩm phù hợp ID ${keyword ? "#" + escapeHtml(keyword) : "đã nhập"}</div>`;
+          return;
+        }
+
+        listEl.innerHTML = visible
+          .map((item) =>
+            buildCandidateItem(
+              item,
+              selectedProcessProductId,
+              "selectProcessProduct",
+            ),
+          )
+          .join("");
+      }
+
+      async function loadProcessCandidates() {
+        const listEl = document.getElementById("processList");
+        if (!listEl) return;
+
+        if (!contract || currentRoleKey !== "manufacturer") {
+          processCandidates = [];
+          selectedProcessProductId = null;
+          setNavBadge("factory", 0);
+          listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">🏭</div>Danh sách này chỉ hiển thị cho tài khoản Nhà máy</div>`;
+          return;
+        }
+
+        listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">⏳</div>Đang tải sản phẩm chờ chế biến...</div>`;
+
+        try {
+          const productIds = await getAllProductIdsDesc();
+          const items = [];
+
+          for (const id of productIds) {
+            const [h] = await Promise.all([
+              contract.getProductHistory(BigInt(id)),
+            ]);
+
+            const st = Number(h[2]);
+            if (st !== 1) continue;
+
+            items.push({
+              id,
+              name: String(h[0] || ""),
+              location: String(h[4] || ""),
+              plantedAt: h[5],
+            });
+          }
+
+          processCandidates = items;
+          if (
+            selectedProcessProductId &&
+            !processCandidates.some(
+              (item) => item.id === selectedProcessProductId,
+            )
+          ) {
+            selectedProcessProductId = null;
+          }
+
+          setNavBadge("factory", processCandidates.length);
+
+          renderProcessList();
+        } catch (e) {
+          console.error(e);
+          setNavBadge("factory", 0);
+          listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div>Không tải được danh sách chế biến</div>`;
+        }
+      }
+
+      function selectShipProduct(productId) {
+        const id = Number(productId);
+        selectedShipProductId = selectedShipProductId === id ? null : id;
+        renderShipList();
+      }
+
+      function renderShipList() {
+        const listEl = document.getElementById("shipList");
+        if (!listEl) return;
+
+        if (!shipCandidates.length) {
+          listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">🚚</div>Không có sản phẩm nào chờ vận chuyển</div>`;
+          return;
+        }
+
+        const visible = filterCandidatesByInput(shipCandidates, "d-id");
+        if (
+          selectedShipProductId &&
+          !visible.some((item) => item.id === selectedShipProductId)
+        ) {
+          selectedShipProductId = null;
+        }
+
+        if (!visible.length) {
+          const keyword = (document.getElementById("d-id")?.value || "").trim();
+          listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">🔎</div>Không tìm thấy sản phẩm phù hợp ID ${keyword ? "#" + escapeHtml(keyword) : "đã nhập"}</div>`;
+          return;
+        }
+
+        listEl.innerHTML = visible
+          .map((item) =>
+            buildCandidateItem(
+              item,
+              selectedShipProductId,
+              "selectShipProduct",
+            ),
+          )
+          .join("");
+      }
+
+      async function loadShipCandidates() {
+        const listEl = document.getElementById("shipList");
+        if (!listEl) return;
+
+        if (!contract || currentRoleKey !== "distributor") {
+          shipCandidates = [];
+          selectedShipProductId = null;
+          listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">🚚</div>Danh sách này chỉ hiển thị cho tài khoản Vận chuyển</div>`;
+          return;
+        }
+
+        listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">⏳</div>Đang tải sản phẩm chờ vận chuyển...</div>`;
+
+        try {
+          const productIds = await getAllProductIdsDesc();
+          const items = [];
+
+          for (const id of productIds) {
+            const h = await contract.getProductHistory(BigInt(id));
+            const st = Number(h[2]);
+            if (st !== 2) continue;
+
+            items.push({
+              id,
+              name: String(h[0] || ""),
+              location: String(h[4] || ""),
+              plantedAt: h[5],
+              expiryDate: getHistoryExpiry(h),
+            });
+          }
+
+          shipCandidates = items;
+          if (
+            selectedShipProductId &&
+            !shipCandidates.some((item) => item.id === selectedShipProductId)
+          ) {
+            selectedShipProductId = null;
+          }
+
+          renderShipList();
+        } catch (e) {
+          console.error(e);
+          listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div>Không tải được danh sách vận chuyển</div>`;
+        }
+      }
+
+      function selectReceiveProduct(productId) {
+        const id = Number(productId);
+        selectedReceiveProductId = selectedReceiveProductId === id ? null : id;
+        renderReceiveList();
+      }
+
+      function renderReceiveList() {
+        const listEl = document.getElementById("receiveList");
+        if (!listEl) return;
+
+        if (!receiveCandidates.length) {
+          listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">🛒</div>Không có sản phẩm nào chờ nhập kho</div>`;
+          return;
+        }
+
+        const visible = filterCandidatesByInput(receiveCandidates, "r-id");
+        if (
+          selectedReceiveProductId &&
+          !visible.some((item) => item.id === selectedReceiveProductId)
+        ) {
+          selectedReceiveProductId = null;
+        }
+
+        if (!visible.length) {
+          const keyword = (document.getElementById("r-id")?.value || "").trim();
+          listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">🔎</div>Không tìm thấy sản phẩm phù hợp ID ${keyword ? "#" + escapeHtml(keyword) : "đã nhập"}</div>`;
+          return;
+        }
+
+        listEl.innerHTML = visible
+          .map((item) =>
+            buildCandidateItem(
+              item,
+              selectedReceiveProductId,
+              "selectReceiveProduct",
+            ),
+          )
+          .join("");
+      }
+
+      async function loadReceiveCandidates() {
+        const listEl = document.getElementById("receiveList");
+        if (!listEl) return;
+
+        if (!contract || currentRoleKey !== "retailer") {
+          receiveCandidates = [];
+          selectedReceiveProductId = null;
+          setNavBadge("retailer", 0);
+          listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">🛒</div>Danh sách này chỉ hiển thị cho tài khoản Siêu thị</div>`;
+          return;
+        }
+
+        listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">⏳</div>Đang tải sản phẩm chờ nhập kho...</div>`;
+
+        try {
+          const productIds = await getAllProductIdsDesc();
+          const items = [];
+
+          for (const id of productIds) {
+            const h = await contract.getProductHistory(BigInt(id));
+            const st = Number(h[2]);
+            if (st !== 3) continue;
+
+            items.push({
+              id,
+              name: String(h[0] || ""),
+              location: String(h[4] || ""),
+              plantedAt: h[5],
+              expiryDate: getHistoryExpiry(h),
+            });
+          }
+
+          receiveCandidates = items;
+          if (
+            selectedReceiveProductId &&
+            !receiveCandidates.some(
+              (item) => item.id === selectedReceiveProductId,
+            )
+          ) {
+            selectedReceiveProductId = null;
+          }
+
+          setNavBadge("retailer", receiveCandidates.length);
+
+          renderReceiveList();
+        } catch (e) {
+          console.error(e);
+          setNavBadge("retailer", 0);
+          listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div>Không tải được danh sách nhập kho</div>`;
+        }
+      }
+
+      /* ── TABS ── */
+      function switchTab(id, el) {
+        const target = document.getElementById("tab-" + id);
+        if (!target || (el && el.style.display === "none")) return;
+
+        document
+          .querySelectorAll(".tab-content")
+          .forEach((t) => t.classList.remove("active"));
+        document
+          .querySelectorAll(".nav-item")
+          .forEach((n) => n.classList.remove("active"));
+
+        target.classList.add("active");
+        if (el) el.classList.add("active");
+
+        if (id === "dashboard") loadDashboard();
+        if (id === "farmer") loadHarvestCandidates();
+        if (id === "factory") loadProcessCandidates();
+        if (id === "distributor") loadShipCandidates();
+        if (id === "retailer") loadReceiveCandidates();
+        if (id === "admin") loadParticipantList();
+      }
+
+      function applyRoleUI(roleKey) {
+        const allowedTabs = ROLE_TAB_ACCESS[roleKey] || ROLE_TAB_ACCESS.guest;
+        const activeTab = document.querySelector(".tab-content.active");
+        const activeTabId = activeTab ? activeTab.id.replace("tab-", "") : "";
+
+        document.querySelectorAll(".nav-item").forEach((item) => {
+          item.style.display = allowedTabs.includes(item.dataset.tab)
+            ? "flex"
+            : "none";
+          item.classList.remove("active");
+        });
+
+        const hideSidebarMeta = allowedTabs.length <= 2;
+        document
+          .querySelectorAll(
+            ".sidebar .nav-divider, .sidebar .nav-section-label",
+          )
+          .forEach((el) => {
+            el.style.display = hideSidebarMeta ? "none" : "";
+          });
+
+        document.querySelectorAll(".tab-content").forEach((tab) => {
+          tab.classList.remove("active");
+          const tabId = tab.id.replace("tab-", "");
+          tab.style.display = allowedTabs.includes(tabId) ? "" : "none";
+        });
+
+        const nextTab = allowedTabs.includes(activeTabId)
+          ? activeTabId
+          : allowedTabs[0];
+        const nextNav = document.querySelector(
+          `.nav-item[data-tab="${nextTab}"]`,
+        );
+        if (nextNav) switchTab(nextTab, nextNav);
+      }
+
+      /* ── TOAST ── */
+      function showToast(msg, color = "#0f996d") {
+        const c = document.getElementById("toast-container");
+        const t = document.createElement("div");
+        t.className = "glass-toast";
+        t.style.borderLeft = `3px solid ${color}`;
+        t.innerText = msg;
+        c.appendChild(t);
+        setTimeout(() => {
+          t.style.animation = "fadeOut 0.3s ease forwards";
+          setTimeout(() => t.remove(), 300);
+        }, 3500);
+      }
+
+      /* ── WALLET UI ── */
+      function setWalletUI(addr) {
+        document.getElementById("walletAddr").textContent = shortAddress(addr);
+        document.getElementById("walletPill").style.display = "flex";
+        document.getElementById("connectBtn").style.display = "none";
+        document.getElementById("logoutBtn").style.display = "block";
+      }
+
+      function clearWalletUI() {
+        document.getElementById("walletPill").style.display = "none";
+        document.getElementById("connectBtn").style.display = "block";
+        document.getElementById("logoutBtn").style.display = "none";
+        clearRoleBadge();
+      }
+
+      function clearRoleBadge() {
+        const rb = document.getElementById("roleBadge");
+        rb.style.display = "none";
+        rb.className = "role-badge";
+        rb.textContent = "";
+      }
+
+      function renderRoleBadge() {
+        const rb = document.getElementById("roleBadge");
+        if (!contract || !userAddress) {
+          clearRoleBadge();
+          return;
+        }
+
+        if (currentRoleKey === "guest") {
+          rb.textContent = "Khách";
+          rb.className = "role-badge role-guest";
+          rb.style.display = "inline-block";
+          return;
+        }
+
+        const idx = roleIndexFromKey(currentRoleKey);
+        rb.textContent = ROLE_ICONS[idx] + " " + ROLE_LABELS[idx];
+        rb.className = "role-badge " + ROLE_CSS[idx];
+        rb.style.display = "inline-block";
+      }
+
+      /* ── ROLE BADGE + ROLE UI ── */
+      async function refreshRole() {
+        if (!contract || !userAddress) {
+          currentRoleKey = "guest";
+          clearRoleBadge();
+          applyRoleUI(currentRoleKey);
+          return;
+        }
+
+        try {
+          const adminAddr = await contract.admin();
+          if (userAddress.toLowerCase() === adminAddr.toLowerCase()) {
+            currentRoleKey = "admin";
+          } else {
+            const participant = normalizeParticipant(
+              await contract.participants(userAddress),
+            );
+            currentRoleKey = roleKeyFromParticipant(participant);
+          }
+
+          renderRoleBadge();
+          applyRoleUI(currentRoleKey);
+          if (currentRoleKey === "admin") await loadParticipantList();
+        } catch (e) {
+          currentRoleKey = "guest";
+          renderRoleBadge();
+          applyRoleUI(currentRoleKey);
+        }
+      }
+
+      /* ── CONTRACT STATUS BAR ── */
+      function setContractStatus(ok, addr) {
+        const el = document.getElementById("contractStatusLabel");
+        if (ok && addr) {
+          el.className = "contract-status-label connected";
+          const short = addr.slice(0, 8) + "..." + addr.slice(-6);
+          el.innerHTML = `<div class="contract-dot"></div><span>Đã kết nối · ${short}</span>`;
+        } else {
+          el.className = "contract-status-label disconnected";
+          el.innerHTML = `<div class="contract-dot"></div><span>Sẵn sàng - nhập địa chỉ hợp đồng đã triển khai</span>`;
+        }
+      }
+
+      /* ── LOGIN / CONNECT / DISCONNECT ── */
+      async function handleLogin() {
+        if (!window.ethereum) {
+          setLoginHint(
+            "Chưa phát hiện MetaMask. Hãy cài MetaMask trước khi đăng nhập.",
+            "error",
+          );
+          return;
+        }
+
+        const btn = document.getElementById("loginBtn");
+        const contractAddr = document
+          .getElementById("loginContractAddress")
+          .value.trim();
+        if (!contractAddr) {
+          setLoginHint(
+            "Vui lòng nhập địa chỉ hợp đồng trước khi đăng nhập.",
+            "error",
+          );
+          return;
+        }
+
+        btn.disabled = true;
+        btn.textContent = "Đang đăng nhập...";
+
+        try {
+          provider = new ethers.BrowserProvider(window.ethereum);
+          await provider.send("eth_requestAccounts", []);
+          signer = await provider.getSigner();
+          userAddress = await signer.getAddress();
+
+          contract = new ethers.Contract(contractAddr, ABI, signer);
+          await contract.getTotalProducts();
+
+          localStorage.setItem("agrichain_contract", contractAddr);
+          syncContractInputs(contractAddr);
+
+          setWalletUI(userAddress);
+          setContractStatus(true, contractAddr);
+          await refreshRole();
+          await loadDashboard();
+
+          setAuthView(true);
+          setLoginHint(
+            `Đã kết nối ví ${shortAddress(userAddress)} thành công.`,
+          );
+          showToast("Đăng nhập thành công!");
+        } catch (e) {
+          provider = null;
+          signer = null;
+          userAddress = null;
+          contract = null;
+          currentRoleKey = "guest";
+
+          clearWalletUI();
+          setContractStatus(false);
+
+          const msg = String(e?.message || "");
+          if (msg.includes("user rejected")) {
+            setLoginHint("Bạn đã từ chối kết nối MetaMask.", "error");
+          } else if (
+            msg.includes("missing revert data") ||
+            msg.includes("call revert exception")
+          ) {
+            setLoginHint(
+              "Địa chỉ hợp đồng chưa đúng hoặc hợp đồng không phản hồi.",
+              "error",
+            );
+          } else {
+            setLoginHint(
+              "Đăng nhập thất bại. Kiểm tra lại MetaMask và địa chỉ hợp đồng.",
+              "error",
+            );
+          }
+          showToast("Đăng nhập thất bại!", "#ff4466");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Đăng nhập với MetaMask";
+        }
+      }
+
+      async function connectWallet() {
+        await handleLogin();
+      }
+
+      function disconnectWallet(showMessage = true) {
+        provider = null;
+        signer = null;
+        userAddress = null;
+        contract = null;
+        currentRoleKey = "guest";
+
+        clearWalletUI();
+        clearRoleBadge();
+        setContractStatus(false);
+        resetDashboardUI();
+        applyRoleUI("guest");
+        setAuthView(false);
+        setLoginHint("Bạn đã ngắt kết nối. Đăng nhập lại để tiếp tục.");
+
+        if (showMessage) showToast("Đã ngắt kết nối!", "#d28710");
+      }
+
+      /* ── LOAD CONTRACT (KHI ĐANG TRONG APP) ── */
+      async function loadContract() {
+        const addr = document.getElementById("contractAddress").value.trim();
+        if (!addr) return showToast("Nhập địa chỉ hợp đồng!", "#d28710");
+        if (!provider || !signer || !userAddress)
+          return showToast("Hãy đăng nhập MetaMask trước!", "#d28710");
+
+        try {
+          contract = new ethers.Contract(addr, ABI, signer);
+          await contract.getTotalProducts();
+          localStorage.setItem("agrichain_contract", addr);
+          syncContractInputs(addr);
+          setContractStatus(true, addr);
+          await refreshRole();
+          await loadDashboard();
+          showToast("Kết nối hợp đồng thành công!");
+        } catch (e) {
+          showToast("Lỗi hợp đồng! Kiểm tra lại địa chỉ.", "#ff4466");
+        }
+      }
+
+      /* ── PARTICIPANTS (ADMIN) ── */
+      async function loadParticipantList() {
+        const listEl = document.getElementById("participantList");
+        if (!listEl) return;
+
+        if (!contract) {
+          listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">🔗</div>Chưa kết nối hợp đồng</div>`;
+          return;
+        }
+
+        if (currentRoleKey !== "admin") {
+          listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">🛡️</div>Chỉ Quản trị viên mới xem và thu hồi quyền</div>`;
+          return;
+        }
+
+        listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">⏳</div>Đang tải danh sách người tham gia...</div>`;
+
+        try {
+          const adminAddr = await contract.admin();
+          const [addedLogs, removedLogs] = await Promise.all([
+            contract.queryFilter(
+              contract.filters.ParticipantAdded(),
+              0,
+              "latest",
+            ),
+            contract.queryFilter(
+              contract.filters.ParticipantRemoved(),
+              0,
+              "latest",
+            ),
+          ]);
+
+          const addresses = new Set([adminAddr.toLowerCase()]);
+          addedLogs.forEach((log) => {
+            const addr = log?.args?.account;
+            if (addr) addresses.add(String(addr).toLowerCase());
+          });
+          removedLogs.forEach((log) => {
+            const addr = log?.args?.account;
+            if (addr) addresses.add(String(addr).toLowerCase());
+          });
+
+          const activeParticipants = [];
+          for (const lowerAddr of addresses) {
+            const addr = ethers.getAddress(lowerAddr);
+            const p = normalizeParticipant(await contract.participants(addr));
+            if (!p.isActive) continue;
+
+            const roleIdx =
+              addr.toLowerCase() === adminAddr.toLowerCase() ? 0 : p.role;
+            activeParticipants.push({
+              address: addr,
+              name: p.name || "Chưa đặt tên",
+              roleIdx: roleIdx >= 0 && roleIdx <= 4 ? roleIdx : 0,
+            });
+          }
+
+          activeParticipants.sort((a, b) => {
+            if (a.roleIdx !== b.roleIdx) return a.roleIdx - b.roleIdx;
+            return a.name.localeCompare(b.name);
+          });
+
+          if (!activeParticipants.length) {
+            listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">👥</div>Chưa có người tham gia đang hoạt động</div>`;
+            return;
+          }
+
+          listEl.innerHTML = activeParticipants
+            .map((item) => {
+              const isAdmin = item.roleIdx === 0;
+              const removeBtn = isAdmin
+                ? ""
+                : `<button class="action-btn btn-red participant-remove-btn" onclick="removeParticipant('${item.address}')">Thu hồi</button>`;
+
+              return `
+        <div class="participant-item">
+          <div class="participant-main">
+            <div class="participant-name">${escapeHtml(item.name)}</div>
+            <div class="participant-sub">${escapeHtml(item.address)}</div>
+          </div>
+          <div class="participant-actions">
+            <span class="participant-role ${ROLE_CSS[item.roleIdx]}">${ROLE_ICONS[item.roleIdx]} ${ROLE_LABELS[item.roleIdx]}</span>
+            ${removeBtn}
+          </div>
+        </div>
+      `;
+            })
+            .join("");
+        } catch (e) {
+          console.error(e);
+          listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div>Không tải được danh sách người tham gia. Hãy kiểm tra kết nối mạng hoặc thử lại.</div>`;
+        }
+      }
+
+      /* ── INIT ── */
+      window.addEventListener("load", async () => {
+        const savedAddr = localStorage.getItem("agrichain_contract") || "";
+        syncContractInputs(savedAddr);
+
+        setAuthView(false);
+        resetDashboardUI();
+        applyRoleUI("guest");
+        setContractStatus(false);
+        initRoleDropdown();
+
+        if (!window.ethereum) {
+          setLoginHint(
+            "Chưa phát hiện MetaMask. Hãy cài tiện ích mở rộng để đăng nhập.",
+            "error",
+          );
+          return;
+        }
+
+        try {
+          const accounts = await window.ethereum.request({
+            method: "eth_accounts",
+          });
+          if (accounts.length > 0) {
+            setLoginHint(
+              `Đã phát hiện ví ${shortAddress(accounts[0])}. Nhấn \"Đăng nhập với MetaMask\" để vào hệ thống.`,
+            );
+          } else {
+            setLoginHint(
+              "Nhập địa chỉ hợp đồng và đăng nhập bằng MetaMask để bắt đầu.",
+            );
+          }
+        } catch (e) {
+          setLoginHint(
+            "Không thể đọc trạng thái MetaMask. Bạn vẫn có thể thử đăng nhập.",
+            "error",
+          );
+        }
+
+        window.ethereum.on("accountsChanged", (accs) => {
+          if (accs.length === 0) {
+            disconnectWallet(false);
+            setLoginHint("MetaMask đã ngắt kết nối tài khoản.", "error");
+            return;
+          }
+
+          disconnectWallet(false);
+          setLoginHint(
+            `Đã chuyển tài khoản sang ${shortAddress(accs[0])}. Nhấn đăng nhập để tiếp tục.`,
+          );
+          showToast(
+            "Tài khoản đã thay đổi, vui lòng đăng nhập lại.",
+            "#d28710",
+          );
+        });
+      });
+
+      /* ── DASHBOARD ── */
+      async function loadDashboard() {
+        if (!contract) return;
+        try {
+          const productIds = await getAllProductIdsDesc();
+          const allProducts = [];
+          const lowerUser = (userAddress || "").toLowerCase();
+          const isAdmin = currentRoleKey === "admin";
+          const isFarmer = currentRoleKey === "farmer";
+          const isManufacturer = currentRoleKey === "manufacturer";
+          const isDistributor = currentRoleKey === "distributor";
+          const isRetailer = currentRoleKey === "retailer";
+
+          let pendingHarvest = 0;
+          let pendingProcess = 0;
+          let pendingReceive = 0;
+
+          for (const id of productIds) {
+            const [h, p] = await Promise.all([
+              contract.getProductHistory(BigInt(id)),
+              contract.products(BigInt(id)),
+            ]);
+
+            const st = Number(h[2]);
+            const farmerAddr = String(p.farmer || "").toLowerCase();
+            const manufacturerAddr = String(p.manufacturer || "").toLowerCase();
+            const distributorAddr = String(p.distributor || "").toLowerCase();
+            const retailerAddr = String(p.retailer || "").toLowerCase();
+
+            if (lowerUser && st === 0 && farmerAddr === lowerUser)
+              pendingHarvest++;
+            if (st === 1) pendingProcess++;
+            if (st === 3) pendingReceive++;
+
+            if (!isAdmin) {
+              if (isFarmer && farmerAddr !== lowerUser) continue;
+              if (
+                isManufacturer &&
+                (st !== 2 || manufacturerAddr !== lowerUser)
+              )
+                continue;
+              if (isDistributor && (st !== 3 || distributorAddr !== lowerUser))
+                continue;
+              if (isRetailer && (st !== 5 || retailerAddr !== lowerUser))
+                continue;
+            }
+
+            allProducts.push({
+              id,
+              state: st,
+              history: h,
+              farmer: farmerAddr,
+              manufacturer: manufacturerAddr,
+              distributor: distributorAddr,
+              retailer: retailerAddr,
+            });
+          }
+
+          dashboardProducts = allProducts;
+          applyDashboardRoleCards();
+
+          setNavBadge("farmer", pendingHarvest);
+          setNavBadge("factory", pendingProcess);
+          setNavBadge("retailer", pendingReceive);
+
+          const total = dashboardProducts.length;
+          const counts = {
+            all: total,
+            planted: dashboardProducts.filter((p) => p.state === 0).length,
+            harvested: dashboardProducts.filter((p) => p.state === 1).length,
+            processed: dashboardProducts.filter((p) => p.state === 2).length,
+            shipped: dashboardProducts.filter((p) => p.state === 3).length,
+            forsale: dashboardProducts.filter((p) => p.state === 5).length,
+          };
+
+          [
+            "stat-total",
+            "stat-shipped",
+            "stat-harvested",
+            "stat-forsale",
+          ].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = "—";
+          });
+
+          getDashboardRoleCards().forEach((cfg) => {
+            const el = document.getElementById(cfg.countId);
+            if (!el) return;
+            el.textContent = counts[cfg.filter] ?? 0;
+          });
+
+          if (!isAdmin && isFarmer) {
+            const roleBadge = document.getElementById("roleBadge");
+            if (roleBadge && roleBadge.style.display !== "none") {
+              roleBadge.title = "Bạn chỉ xem các lô hàng do chính bạn tạo";
+            }
+          } else {
+            const roleBadge = document.getElementById("roleBadge");
+            if (roleBadge && roleBadge.style.display !== "none") {
+              const roleTips = {
+                manufacturer:
+                  "Bạn chỉ xem các lô hàng đã chế biến bởi tài khoản này",
+                distributor:
+                  "Bạn chỉ xem các lô hàng đang vận chuyển bởi tài khoản này",
+                retailer:
+                  "Bạn chỉ xem các lô hàng đang mở bán bởi tài khoản này",
+              };
+              roleBadge.title = roleTips[currentRoleKey] || "";
+            }
+          }
+
+          updateDashboardFilterCards();
+          renderProductList();
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      /* ── TRACE ── */
+      async function traceProduct() {
+        if (!contract) return showToast("Chưa cấu hình hợp đồng!", "#ff4466");
+        const id = document.getElementById("traceId").value;
+        if (!id) return;
+
+        try {
+          const h = await contract.getProductHistory(BigInt(id));
+          const st = Number(h[2]);
+
+          document.getElementById("traceResult").style.display = "block";
+          document.getElementById("resName").textContent = `#${id} · ${h[0]}`;
+
+          const imgEl = document.getElementById("resImage");
+          if (h[1]) {
+            imgEl.src = h[1];
+            imgEl.style.display = "block";
+          } else {
+            imgEl.style.display = "none";
+          }
+
+          const steps = [
+            "Trồng",
+            "Thu hoạch",
+            "Chế biến",
+            "Vận chuyển",
+            "Nhận hàng",
+            "Bán",
+          ];
+          document.getElementById("traceTimeline").innerHTML = steps
+            .map(
+              (s, i) =>
+                `<div class="trace-step ${i <= st ? "active" : ""}">${s}</div>`,
+            )
+            .join("");
+
+          const fmtTime = (ts) =>
+            ts > 0n ? new Date(Number(ts) * 1000).toLocaleString("vi-VN") : "—";
+          document.getElementById("traceDetailList").innerHTML = `
+      <div class="trace-detail-row"><span>Trạng thái</span><span style="color:#0f996d;font-weight:600;">${STATE_LABELS[st]}</span></div>
+      <div class="trace-detail-row"><span>Nông trại</span><span>${h[3] || "—"} (${h[4] || "—"})</span></div>
+      <div class="trace-detail-row"><span>Ngày bắt đầu</span><span>${fmtTime(h[5])}</span></div>
+      <div class="trace-detail-row"><span>Nhà máy</span><span>${h[6] || "—"}</span></div>
+      <div class="trace-detail-row"><span>Hạn sử dụng</span><span>${fmtTime(getHistoryExpiry(h))}</span></div>
+      <div class="trace-detail-row"><span>Đơn vị vận chuyển</span><span>${h[8] || "—"}</span></div>
+      <div class="trace-detail-row"><span>Siêu thị</span><span>${h[10] || "—"}</span></div>
+      <div class="trace-detail-row"><span>Giá bán</span><span style="color:#d28710;font-weight:600;">${h[12] > 0n ? ethers.formatEther(h[12]) + " ETH" : "—"}</span></div>
+    `;
+        } catch (e) {
+          showToast("Không tìm thấy sản phẩm này!", "#ff4466");
+          document.getElementById("traceResult").style.display = "none";
+        }
+      }
+
+      /* ── TX HELPER ── */
+      async function runTx(fn, successMsg) {
+        if (!contract || !signer) {
+          showToast("Chưa kết nối ví hoặc hợp đồng!", "#ff4466");
+          return false;
+        }
+
+        try {
+          showToast("Đang chờ xác nhận từ MetaMask...", "#44aaff");
+          const tx = await fn();
+          await tx.wait();
+          showToast(successMsg, "#0f996d");
+          await loadDashboard();
+          if (currentRoleKey === "farmer") await loadHarvestCandidates();
+          if (currentRoleKey === "manufacturer") await loadProcessCandidates();
+          if (currentRoleKey === "distributor") await loadShipCandidates();
+          if (currentRoleKey === "retailer") await loadReceiveCandidates();
+          return true;
+        } catch (e) {
+          showToast("Giao dịch bị từ chối / Không có quyền!", "#ff4466");
+          return false;
+        }
+      }
+
+      /* ── ACTIONS ── */
+      async function createProduct() {
+        await runTx(
+          () =>
+            contract.createProduct(
+              document.getElementById("f-name").value,
+              document.getElementById("f-location").value,
+              document.getElementById("f-image").value,
+            ),
+          "Đã tạo sản phẩm thành công!",
+        );
+      }
+
+      async function harvestProduct() {
+        if (currentRoleKey !== "farmer") {
+          showToast(
+            "Chỉ tài khoản Nông dân mới được báo cáo thu hoạch!",
+            "#ff4466",
+          );
+          return;
+        }
+
+        if (!selectedHarvestProductId) {
+          const filtered = getFilteredHarvestCandidates();
+          if (filtered.length === 1) {
+            selectedHarvestProductId = filtered[0].id;
+          } else {
+            showToast(
+              "Hãy chọn 1 sản phẩm trong danh sách chờ thu hoạch.",
+              "#d28710",
+            );
+            return;
+          }
+        }
+
+        const targetId = selectedHarvestProductId;
+        const ok = await runTx(
+          () => contract.harvestProduct(BigInt(targetId)),
+          `Cập nhật: Sản phẩm #${targetId} đã thu hoạch!`,
+        );
+
+        if (ok) {
+          selectedHarvestProductId = null;
+          renderHarvestList();
+        }
+      }
+
+      async function processProduct() {
+        if (currentRoleKey !== "manufacturer") {
+          showToast("Chỉ tài khoản Nhà máy mới được chế biến!", "#ff4466");
+          return;
+        }
+
+        const expiryInput = (
+          document.getElementById("m-expiry-date")?.value || ""
+        ).trim();
+        if (!expiryInput) {
+          showToast("Vui lòng chọn hạn sử dụng trước khi chế biến.", "#d28710");
+          return;
+        }
+
+        const expiryTs = Math.floor(
+          new Date(`${expiryInput}T23:59:59`).getTime() / 1000,
+        );
+        if (
+          !Number.isFinite(expiryTs) ||
+          expiryTs <= Math.floor(Date.now() / 1000)
+        ) {
+          showToast("Hạn sử dụng phải lớn hơn thời điểm hiện tại.", "#d28710");
+          return;
+        }
+
+        if (!selectedProcessProductId) {
+          const filtered = filterCandidatesByInput(processCandidates, "m-id");
+          if (filtered.length === 1) {
+            selectedProcessProductId = filtered[0].id;
+          } else {
+            showToast(
+              "Hãy chọn 1 sản phẩm trong danh sách chờ chế biến.",
+              "#d28710",
+            );
+            return;
+          }
+        }
+
+        const targetId = selectedProcessProductId;
+        const ok = await runTx(
+          () => contract.processProduct(BigInt(targetId), BigInt(expiryTs)),
+          `Cập nhật: Sản phẩm #${targetId} đã chế biến và có hạn dùng đến ${new Date(expiryTs * 1000).toLocaleDateString("vi-VN")}!`,
+        );
+
+        if (ok) {
+          selectedProcessProductId = null;
+          renderProcessList();
+        }
+      }
+
+      async function shipProduct() {
+        if (currentRoleKey !== "distributor") {
+          showToast(
+            "Chỉ tài khoản Vận chuyển mới được cập nhật bước này!",
+            "#ff4466",
+          );
+          return;
+        }
+
+        if (!selectedShipProductId) {
+          const filtered = filterCandidatesByInput(shipCandidates, "d-id");
+          if (filtered.length === 1) {
+            selectedShipProductId = filtered[0].id;
+          } else {
+            showToast(
+              "Hãy chọn 1 sản phẩm trong danh sách chờ vận chuyển.",
+              "#d28710",
+            );
+            return;
+          }
+        }
+
+        const targetId = selectedShipProductId;
+        const ok = await runTx(
+          () => contract.shipProduct(BigInt(targetId)),
+          `Cập nhật: Sản phẩm #${targetId} đang vận chuyển!`,
+        );
+
+        if (ok) {
+          selectedShipProductId = null;
+          renderShipList();
+        }
+      }
+
+      async function receiveProduct() {
+        if (currentRoleKey !== "retailer") {
+          showToast(
+            "Chỉ tài khoản Siêu thị mới được nhập kho/lên kệ!",
+            "#ff4466",
+          );
+          return;
+        }
+
+        if (!selectedReceiveProductId) {
+          const filtered = filterCandidatesByInput(receiveCandidates, "r-id");
+          if (filtered.length === 1) {
+            selectedReceiveProductId = filtered[0].id;
+          } else {
+            showToast(
+              "Hãy chọn 1 sản phẩm trong danh sách chờ nhập kho.",
+              "#d28710",
+            );
+            return;
+          }
+        }
+
+        const price = (document.getElementById("r-price").value || "").trim();
+        if (!price || Number(price) <= 0) {
+          showToast("Nhập giá bán hợp lệ lớn hơn 0 ETH.", "#d28710");
+          return;
+        }
+
+        const targetId = selectedReceiveProductId;
+        const ok = await runTx(
+          () =>
+            contract.receiveProduct(BigInt(targetId), ethers.parseEther(price)),
+          `Cập nhật: Sản phẩm #${targetId} đã lên kệ!`,
+        );
+
+        if (ok) {
+          await showQrModalForProduct(targetId);
+          selectedReceiveProductId = null;
+          renderReceiveList();
+        }
+      }
+
+      async function addParticipant() {
+        if (currentRoleKey !== "admin")
+          return showToast(
+            "Chỉ Quản trị viên mới có quyền cấp quyền!",
+            "#ff4466",
+          );
+
+        const ok = await runTx(
+          () =>
+            contract.addParticipant(
+              document.getElementById("p-address").value.trim(),
+              document.getElementById("p-name").value.trim(),
+              Number(document.getElementById("p-role").value),
+            ),
+          "Đã cấp quyền thành công!",
+        );
+
+        if (ok) await loadParticipantList();
+      }
+
+      async function getParticipantUsage(targetAddress) {
+        const target = String(targetAddress || "").toLowerCase();
+        const productIds = await getAllProductIdsDesc();
+        const usage = {
+          farmer: [],
+          manufacturer: [],
+          distributor: [],
+          retailer: [],
+        };
+
+        for (const id of productIds) {
+          const p = await contract.products(BigInt(id));
+          const farmer = String(p.farmer || "").toLowerCase();
+          const manufacturer = String(p.manufacturer || "").toLowerCase();
+          const distributor = String(p.distributor || "").toLowerCase();
+          const retailer = String(p.retailer || "").toLowerCase();
+
+          if (farmer === target) usage.farmer.push(id);
+          if (manufacturer === target) usage.manufacturer.push(id);
+          if (distributor === target) usage.distributor.push(id);
+          if (retailer === target) usage.retailer.push(id);
+        }
+
+        return usage;
+      }
+
+      function buildUsageWarning(usage) {
+        const sections = [];
+        if (usage.farmer.length)
+          sections.push(`- Nông trại: #${usage.farmer.join(", #")}`);
+        if (usage.manufacturer.length)
+          sections.push(`- Nhà máy: #${usage.manufacturer.join(", #")}`);
+        if (usage.distributor.length)
+          sections.push(`- Vận chuyển: #${usage.distributor.join(", #")}`);
+        if (usage.retailer.length)
+          sections.push(`- Siêu thị: #${usage.retailer.join(", #")}`);
+        return sections.join("\n");
+      }
+
+      async function removeParticipant(addressToRemove) {
+        if (currentRoleKey !== "admin")
+          return showToast(
+            "Chỉ Quản trị viên mới có quyền thu hồi!",
+            "#ff4466",
+          );
+
+        const target = String(addressToRemove || "").trim();
+        if (!target)
+          return showToast("Không có địa chỉ để thu hồi!", "#d28710");
+
+        try {
+          let canRemove = true;
+          let reason = "";
+
+          try {
+            const result = await contract.canRemoveParticipant(target);
+            canRemove = Boolean(result[0]);
+            reason = String(result[1] || "");
+          } catch (checkError) {
+            const usageFallback = await getParticipantUsage(target);
+            const detailFallback = buildUsageWarning(usageFallback);
+            if (detailFallback) {
+              showToast(
+                "Không thể thu hồi: tài khoản đã liên kết với sản phẩm.",
+                "#ff4466",
+              );
+              alert(
+                `Không thể thu hồi người tham gia này.\n\nRàng buộc chi tiết:\n${detailFallback}`,
+              );
+              return;
+            }
+          }
+
+          if (!canRemove) {
+            const usage = await getParticipantUsage(target);
+            const detail = buildUsageWarning(usage);
+            showToast(
+              "Không thể thu hồi: tài khoản đã liên kết với sản phẩm.",
+              "#ff4466",
+            );
+            alert(
+              `Không thể thu hồi người tham gia này.\n\nLý do từ hợp đồng: ${reason || "Đã tham gia chuỗi sản phẩm"}\n\nRàng buộc chi tiết:\n${detail || "Không có"}`,
+            );
+            return;
+          }
+        } catch (e) {
+          showToast(
+            "Không thể kiểm tra ràng buộc trước khi thu hồi.",
+            "#ff4466",
+          );
+          return;
+        }
+
+        const ok = await runTx(
+          () => contract.removeParticipant(target),
+          "Đã thu hồi quyền thành công!",
+        );
+
+        if (ok) await loadParticipantList();
+      }
+    </script>
+  </body>
+</html>

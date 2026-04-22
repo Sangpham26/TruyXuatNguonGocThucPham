@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nhóm 8 - Truy xuất công khai</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.1/ethers.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ink-900: #0f2b4a;
+      --ink-700: #355476;
+      --ink-600: #4c6b8c;
+      --ink-500: #647f9c;
+      --stroke: rgba(14, 44, 87, 0.16);
+      --green: #0f996d;
+      --blue: #147ed9;
+      --amber: #d28710;
+      --red: #cb4545;
+      --bg: #eef5fb;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: "Space Grotesk", sans-serif;
+      color: var(--ink-900);
+      background: radial-gradient(circle at 8% 14%, #ffffff 0%, #eff6fd 42%, #e5f0fa 100%);
+      padding: 22px;
+      overflow-x: hidden;
+    }
+
+    .orb {
+      position: fixed;
+      border-radius: 999px;
+      filter: blur(36px);
+      z-index: 0;
+      opacity: 0.35;
+      pointer-events: none;
+    }
+
+    .orb1 {
+      width: 260px;
+      height: 260px;
+      background: rgba(15, 153, 109, 0.28);
+      top: -70px;
+      right: -70px;
+    }
+
+    .orb2 {
+      width: 320px;
+      height: 320px;
+      background: rgba(20, 126, 217, 0.22);
+      bottom: -120px;
+      left: -110px;
+    }
+
+    .wrap {
+      position: relative;
+      z-index: 2;
+      max-width: 840px;
+      margin: 0 auto;
+      display: grid;
+      gap: 14px;
+    }
+
+    .glass {
+      border: 1px solid var(--stroke);
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(6px);
+      box-shadow: 0 16px 32px rgba(14, 44, 87, 0.14);
+    }
+
+    .head {
+      padding: 16px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+
+    .sub {
+      color: var(--ink-600);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .card {
+      padding: 18px;
+    }
+
+    .title {
+      font-size: 28px;
+      line-height: 1.15;
+      margin-bottom: 8px;
+    }
+
+    .status {
+      font-size: 13px;
+      color: var(--ink-700);
+      margin-bottom: 12px;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: 190px 1fr;
+      gap: 14px;
+      margin-bottom: 12px;
+    }
+
+    .product-image {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      border-radius: 14px;
+      border: 1px solid rgba(14, 44, 87, 0.16);
+      background: rgba(14, 44, 87, 0.08);
+    }
+
+    .image-fallback {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 14px;
+      border: 1px dashed rgba(14, 44, 87, 0.25);
+      background: rgba(14, 44, 87, 0.05);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 46px;
+      color: rgba(14, 44, 87, 0.36);
+    }
+
+    .meta {
+      display: grid;
+      gap: 7px;
+    }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px dashed rgba(14, 44, 87, 0.12);
+      padding-bottom: 7px;
+    }
+
+    .row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .row span:first-child {
+      color: var(--ink-600);
+      font-size: 13px;
+      font-weight: 600;
+      min-width: 120px;
+    }
+
+    .row span:last-child {
+      color: var(--ink-900);
+      font-size: 14px;
+      font-weight: 600;
+      text-align: right;
+      word-break: break-word;
+      flex: 1;
+    }
+
+    .status-pill {
+      border-radius: 999px;
+      padding: 5px 10px;
+      border: 1px solid transparent;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+    }
+
+    .s0 { background: rgba(15, 153, 109, 0.14); color: #0c8c62; border-color: rgba(15, 153, 109, 0.25); }
+    .s1 { background: rgba(210, 135, 16, 0.13); color: #b67710; border-color: rgba(210, 135, 16, 0.24); }
+    .s2 { background: rgba(104, 116, 130, 0.14); color: #5f6b78; border-color: rgba(104, 116, 130, 0.22); }
+    .s3 { background: rgba(20, 126, 217, 0.13); color: #0f6fc2; border-color: rgba(20, 126, 217, 0.24); }
+    .s4 { background: rgba(15, 153, 109, 0.13); color: #0c8c62; border-color: rgba(15, 153, 109, 0.24); }
+    .s5 { background: rgba(219, 148, 42, 0.14); color: #bf7b16; border-color: rgba(219, 148, 42, 0.24); }
+
+    .foot-note {
+      margin-top: 12px;
+      color: var(--ink-500);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    @media (max-width: 760px) {
+      body { padding: 12px; }
+      .title { font-size: 23px; }
+      .hero { grid-template-columns: 1fr; }
+      .row { flex-direction: column; }
+      .row span:last-child { text-align: left; }
+    }
+  </style>
+</head>
+<body>
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+
+  <main class="wrap">
+    <section class="glass head">
+      <div class="brand">Nhóm 8</div>
+      <div class="sub">Trang truy xuất công khai sản phẩm</div>
+    </section>
+
+    <section class="glass card">
+      <h1 id="title" class="title">Thông tin sản phẩm</h1>
+      <div id="status" class="status">Đang tải dữ liệu sản phẩm...</div>
+
+      <div class="hero">
+        <div id="imageWrap">
+          <div class="image-fallback">📦</div>
+        </div>
+
+        <div id="meta" class="meta"></div>
+      </div>
+
+      <div class="foot-note">Trang này được thiết kế cho người dùng công khai, không yêu cầu vai trò trong hệ thống quản trị.</div>
+    </section>
+  </main>
+
+  <script>
+    const ABI = [
+      "function getProductHistory(uint256) view returns (string,string,uint8,string,string,uint256,string,uint256,string,uint256,string,uint256,uint256,uint256)"
+    ];
+
+    const STATE_LABELS = ["Đã gieo trồng", "Đã thu hoạch", "Đã chế biến", "Đang vận chuyển", "Đã nhận hàng", "Đang bán"];
+
+    const params = new URLSearchParams(window.location.search);
+    const productId = (params.get("i") || params.get("id") || "").trim();
+    const contractAddress = (params.get("c") || params.get("contract") || "").trim();
+    const snapshotRaw = (params.get("s") || params.get("snapshot") || "").trim();
+
+    function toBigIntSafe(value) {
+      try {
+        if (typeof value === "bigint") return value;
+        if (value === null || value === undefined || value === "") return 0n;
+        return BigInt(value);
+      } catch (e) {
+        return 0n;
+      }
+    }
+
+    function fmtTime(value) {
+      const ts = toBigIntSafe(value);
+      return ts > 0n ? new Date(Number(ts) * 1000).toLocaleString("vi-VN") : "—";
+    }
+
+    function fmtPrice(value) {
+      const wei = toBigIntSafe(value);
+      if (wei <= 0n) return "—";
+      return ethers.formatEther(wei) + " ETH";
+    }
+
+    function decodeSnapshot(encoded) {
+      if (!encoded) return null;
+
+      try {
+        const decodeBase64Url = (value) => {
+          const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
+          const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+          return decodeURIComponent(escape(atob(padded)));
+        };
+
+        let json = "";
+
+        if (encoded.startsWith("z.")) {
+          const compressed = encoded.slice(2);
+          json = window.LZString?.decompressFromEncodedURIComponent(compressed) || "";
+        } else if (encoded.startsWith("b.")) {
+          json = decodeBase64Url(encoded.slice(2));
+        } else {
+          try {
+            json = decodeBase64Url(encoded);
+          } catch (legacyBase64Error) {
+            json = window.LZString?.decompressFromEncodedURIComponent(encoded) || "";
+          }
+        }
+
+        if (!json) return null;
+
+        const parsed = JSON.parse(json);
+
+        if (Array.isArray(parsed)) {
+          return {
+            id: String(parsed[0] || ""),
+            name: String(parsed[1] || ""),
+            imageURI: String(parsed[2] || ""),
+            state: Number(parsed[3] || 0),
+            farmerName: String(parsed[4] || ""),
+            farmLocation: String(parsed[5] || ""),
+            plantedDate: String(parsed[6] || 0),
+            manufacturerName: String(parsed[7] || ""),
+            processedDate: String(parsed[8] || 0),
+            distributorName: String(parsed[9] || ""),
+            shippedDate: String(parsed[10] || 0),
+            retailerName: String(parsed[11] || ""),
+            receivedDate: String(parsed[12] || 0),
+            price: String(parsed[13] || 0),
+            expiryDate: String(parsed[14] || 0)
+          };
+        }
+
+        return parsed;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function renderImage(src) {
+      const wrap = document.getElementById("imageWrap");
+      if (!wrap) return;
+
+      const imageSrc = String(src || "").trim();
+      if (!imageSrc) {
+        wrap.innerHTML = '<div class="image-fallback">📦</div>';
+        return;
+      }
+
+      wrap.innerHTML = "";
+      const img = document.createElement("img");
+      img.className = "product-image";
+      img.alt = "Ảnh sản phẩm";
+      img.src = imageSrc;
+      img.onerror = () => {
+        wrap.innerHTML = '<div class="image-fallback">📦</div>';
+      };
+      wrap.appendChild(img);
+    }
+
+    function renderProduct(data) {
+      const title = document.getElementById("title");
+      const status = document.getElementById("status");
+      const meta = document.getElementById("meta");
+
+      if (!title || !status || !meta) return;
+
+      title.textContent = `Sản phẩm #${data.id || productId || "?"}`;
+      status.textContent = data.name || "Không rõ tên sản phẩm";
+      renderImage(data.imageURI || "");
+
+      const state = Number(data.state || 0);
+      const statusPill = `<span class="status-pill s${state}">${STATE_LABELS[state] || "Không xác định"}</span>`;
+
+      meta.innerHTML = `
+        <div class="row"><span>Mã sản phẩm</span><span>#${data.id || "—"}</span></div>
+        <div class="row"><span>Tên sản phẩm</span><span>${data.name || "—"}</span></div>
+        <div class="row"><span>Trạng thái</span><span>${statusPill}</span></div>
+        <div class="row"><span>Nông trại</span><span>${data.farmerName || "—"}</span></div>
+        <div class="row"><span>Địa điểm trồng</span><span>${data.farmLocation || "—"}</span></div>
+        <div class="row"><span>Ngày gieo trồng</span><span>${fmtTime(data.plantedDate)}</span></div>
+        <div class="row"><span>Nhà máy</span><span>${data.manufacturerName || "—"}</span></div>
+        <div class="row"><span>Ngày chế biến</span><span>${fmtTime(data.processedDate)}</span></div>
+        <div class="row"><span>Hạn sử dụng</span><span>${fmtTime(data.expiryDate)}</span></div>
+        <div class="row"><span>Đơn vị vận chuyển</span><span>${data.distributorName || "—"}</span></div>
+        <div class="row"><span>Ngày vận chuyển</span><span>${fmtTime(data.shippedDate)}</span></div>
+        <div class="row"><span>Siêu thị</span><span>${data.retailerName || "—"}</span></div>
+        <div class="row"><span>Ngày nhận hàng</span><span>${fmtTime(data.receivedDate)}</span></div>
+        <div class="row"><span>Giá bán</span><span>${fmtPrice(data.price)}</span></div>
+      `;
+    }
+
+    async function tryLoadFromChain() {
+      if (!productId || !contractAddress) {
+        throw new Error("Thiếu ID sản phẩm hoặc địa chỉ hợp đồng trong liên kết.");
+      }
+
+      if (!window.ethereum) {
+        throw new Error("Thiết bị chưa có nguồn dữ liệu blockchain trực tiếp. Dùng dữ liệu trong QR.");
+      }
+
+      const provider = new ethers.BrowserProvider(window.ethereum);
+      const readContract = new ethers.Contract(contractAddress, ABI, provider);
+      const h = await readContract.getProductHistory(BigInt(productId));
+
+      return {
+        id: productId,
+        name: String(h[0] || ""),
+        imageURI: String(h[1] || ""),
+        state: Number(h[2] || 0),
+        farmerName: String(h[3] || ""),
+        farmLocation: String(h[4] || ""),
+        plantedDate: h[5],
+        manufacturerName: String(h[6] || ""),
+        processedDate: h[7],
+        distributorName: String(h[8] || ""),
+        shippedDate: h[9],
+        retailerName: String(h[10] || ""),
+        receivedDate: h[11],
+        price: h[12],
+        expiryDate: h[13]
+      };
+    }
+
+    async function init() {
+      const status = document.getElementById("status");
+      const snapshot = decodeSnapshot(snapshotRaw);
+
+      if (snapshot) {
+        renderProduct(snapshot);
+      }
+
+      const canTryOnChain = Boolean(window.ethereum && contractAddress && productId);
+
+      if (!canTryOnChain) {
+        if (!snapshot && status) {
+          status.textContent = "Thiết bị chưa có nguồn dữ liệu blockchain trực tiếp. Dùng dữ liệu trong QR.";
+        }
+        if (!snapshot && !productId && status) {
+          status.textContent = "Liên kết chưa chứa ID sản phẩm hợp lệ.";
+        }
+        return;
+      }
+
+      try {
+        const onchain = await tryLoadFromChain();
+        renderProduct(onchain);
+      } catch (e) {
+        if (!snapshot && status) {
+          status.textContent = String(e?.message || "Không thể tải dữ liệu sản phẩm");
+        }
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
